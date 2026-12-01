@@ -79,8 +79,16 @@ async def get_cached_services() -> list[dict]:
 
 
 def translate_service_name(name: str) -> str:
-    """JAP inglizcha xizmat nomini tushunarli o'zbekcha ko'rinishga keltiradi."""
+    """JAP inglizcha xizmat nomini 100% tushunarli o'zbekcha ko'rinishga keltiradi."""
     replacements = [
+        ("No Refill", "Kafolatsiz"),
+        ("Refill: No", "Kafolatsiz"),
+        ("Refill", "Kafolat"),
+        ("Non Drop", "Tushmaydi"),
+        ("Low Drop", "Kam tushish"),
+        ("High Drop", "Ko'p tushish"),
+        ("Guaranteed", "Kafolatli"),
+        ("Lifetime", "Umrbod"),
         ("Followers", "Obunachilar"),
         ("Subscribers", "Obunachilar"),
         ("Members", "A'zolar"),
@@ -89,13 +97,25 @@ def translate_service_name(name: str) -> str:
         ("Reactions", "Reaksiyalar"),
         ("Comments", "Izohlar"),
         ("Shares", "Ulashishlar"),
+        ("Super Fast", "Juda tezkor"),
         ("Fast", "Tezkor"),
         ("Instant", "Darhol"),
-        ("Refill", "Kafolatli"),
-        ("No Refill", "Kafolatsiz"),
         ("Real", "Jonli"),
         ("High Quality", "Yuqori sifat"),
         ("Cheapest", "Eng arzon"),
+        ("Cheap", "Arzon"),
+        ("RANDOM", "Tasodifiy"),
+        ("EMOJI", "Emoji"),
+        ("CUSTOM", "Maxsus matnli"),
+        ("Days", "kun"),
+        ("Day", "kun"),
+        ("Hours", "soat"),
+        ("Hour", "soat"),
+        ("Posts", "post"),
+        ("Post", "post"),
+        ("Auto", "Avto"),
+        ("Start Time", "Boshlanish"),
+        ("Speed", "Tezlik"),
     ]
     out = name
     for eng, uz in replacements:
