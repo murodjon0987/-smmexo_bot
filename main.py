@@ -497,7 +497,7 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
 
     uz_name = translate_service_name(str(srv.get("name", "")))
     uzs_1k = calc_uzs_price(float(srv.get("rate", 0)), 1000)
-    await state.set_state(OrderStates.waiting_for_link)
+    await state.set_state(OrderStates.waiting_for_quantity)
     await state.update_data(
         service_id=sid,
         service_name=uz_name,
@@ -511,28 +511,11 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         f"📉 <b>Min:</b> {srv.get('min')} | 📈 <b>Max:</b> {srv.get('max')}\n"
         f"⏱ <b>Boshlanish vaqti:</b> 0–1 soat ichida\n"
         f"🚀 <b>Bajarilish tezligi:</b> 10K–100K / kun\n\n"
-        "🔗 <b>1-qadam:</b> Kanal, profil yoki post havolasini (link) yuboring\n"
-        "<i>(Masalan: https://t.me/kanal yoki https://instagram.com/...)</i> 👇",
+        f"🔢 <b>1-qadam:</b> Nechta urmoqchisiz? Miqdorni yozing (<b>{srv.get('min')}</b> – <b>{srv.get('max')}</b>) 👇",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
     await callback.answer()
-
-
-@dp.message(OrderStates.waiting_for_link, F.text)
-async def step_link(message: types.Message, state: FSMContext):
-    link = message.text.strip()
-    if not (link.startswith("http://") or link.startswith("https://") or link.startswith("@")):
-        await message.answer("⚠️ To'g'ri havola yuboring (masalan: `https://t.me/...` yoki `@kanal`).")
-        return
-    data = await state.get_data()
-    await state.update_data(link=link)
-    await state.set_state(OrderStates.waiting_for_quantity)
-    await message.answer(
-        f"🔢 Miqdorni yozing (<b>{data['min_q']}</b> dan <b>{data['max_q']}</b> gacha):",
-        reply_markup=back_kb(),
-        parse_mode="HTML",
-    )
 
 
 @dp.message(OrderStates.waiting_for_quantity, F.text)
@@ -548,6 +531,26 @@ async def step_quantity(message: types.Message, state: FSMContext):
 
     uzs_needed = calc_uzs_price(data["rate"], qty)
     await state.update_data(quantity=qty, uzs_needed=uzs_needed)
+    await state.set_state(OrderStates.waiting_for_link)
+    await message.answer(
+        f"💰 <b>{qty} ta</b> uchun aniq narx: <b>{fmt_uzs(uzs_needed)} so'm</b>\n\n"
+        "🔗 <b>2-qadam:</b> Qaysi video, kanal yoki akkauntga uramiz? Havolani (link) yuboring\n"
+        "<i>(Masalan: https://t.me/kanal yoki https://instagram.com/...)</i> 👇",
+        reply_markup=back_kb(),
+        parse_mode="HTML",
+    )
+
+
+@dp.message(OrderStates.waiting_for_link, F.text)
+async def step_link(message: types.Message, state: FSMContext):
+    link = message.text.strip()
+    if not (link.startswith("http://") or link.startswith("https://") or link.startswith("@")):
+        await message.answer("⚠️ To'g'ri havola yuboring (masalan: `https://t.me/...` yoki `@kanal`).")
+        return
+    data = await state.get_data()
+    qty = data["quantity"]
+    uzs_needed = data["uzs_needed"]
+    await state.update_data(link=link)
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=f"✅ Tasdiqlash ({fmt_uzs(uzs_needed)} so'm)", callback_data="confirm_order")],
@@ -555,11 +558,11 @@ async def step_quantity(message: types.Message, state: FSMContext):
         ]
     )
     await message.answer(
-        "🧾 <b>Buyurtmani tasdiqlang:</b>\n\n"
+        "🧾 <b>Buyurtmani tasdiqlaysizmi?</b>\n\n"
         f"📌 <b>Xizmat:</b> {data['service_name']}\n"
-        f"🔗 <b>Havola:</b> {data['link']}\n"
         f"🔢 <b>Miqdor:</b> {qty} ta\n"
-        f"💰 <b>Jami summa:</b> <b>{fmt_uzs(uzs_needed)} so'm</b>",
+        f"🔗 <b>Havola:</b> {link}\n"
+        f"💰 <b>Yechiladigan summa:</b> <b>{fmt_uzs(uzs_needed)} so'm</b>",
         reply_markup=ikb,
         parse_mode="HTML",
     )
@@ -614,11 +617,13 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
             uzs_needed,
         )
         await state.clear()
+        asyncio.create_task(_watch_order_completion(jap_order_id, user_id, data["service_name"], qty))
         await callback.message.edit_text(
             f"✅ <b>Buyurtma qabul qilindi!</b>\n\n"
             f"🆔 Buyurtma ID: <code>{jap_order_id}</code>\n"
             f"🔢 Miqdor: <b>{qty} ta</b>\n"
-            f"💰 Yechilgan summa: <b>{fmt_uzs(uzs_needed)} so'm</b>",
+            f"💰 Yechilgan summa: <b>{fmt_uzs(uzs_needed)} so'm</b>\n\n"
+            "⏳ Bajarilishi bilan sizga xabar beramiz!",
             parse_mode="HTML",
         )
     except Exception as e:
@@ -663,6 +668,31 @@ async def cmd_admin(message: types.Message):
         f"💵 JAP Panel balansi: <b>{jap_bal}</b>",
         parse_mode="HTML",
     )
+
+
+async def _watch_order_completion(jap_order_id: int, user_id: int, service_name: str, qty: int):
+    """Buyurtma JAP da tugaguncha kuzatib boradi va tugagach foydalanuvchiga xabar beradi."""
+    for _ in range(360):  # max 6 soat (har 60 soniyada)
+        await asyncio.sleep(60)
+        try:
+            st = await jap_api.get_order_status(jap_order_id)
+            status = str(st.get("status", "")).lower()
+            if status == "completed":
+                await bot.send_message(
+                    user_id,
+                    f"🎉 <b>To'liq xizmat bajarildi!</b>\n\n"
+                    f"🆔 Buyurtma: <code>#{jap_order_id}</code>\n"
+                    f"📌 Xizmat: {service_name}\n"
+                    f"🔢 Miqdor: <b>{qty} ta</b>\n\n"
+                    "🔥 <i>Natija yoqdimi? Sahifangizni yanada tezroq o'stirish va trendga chiqarish uchun yana buyurtma berishingiz mumkin!</i> 👇",
+                    reply_markup=main_kb(),
+                    parse_mode="HTML",
+                )
+                return
+            if status in ("canceled", "refunded"):
+                return
+        except Exception:
+            pass
 
 
 async def handle_ping(request):
