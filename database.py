@@ -11,7 +11,7 @@ async def init_db():
                 user_id INTEGER PRIMARY KEY,
                 username TEXT,
                 full_name TEXT,
-                stars_balance INTEGER DEFAULT 0,
+                uzs_balance INTEGER DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
@@ -24,16 +24,17 @@ async def init_db():
                 service_name TEXT,
                 link TEXT,
                 quantity INTEGER,
-                stars_paid INTEGER,
+                uzs_paid INTEGER,
                 status TEXT DEFAULT 'Pending',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
         await db.execute("""
-            CREATE TABLE IF NOT EXISTS stars_payments (
-                charge_id TEXT PRIMARY KEY,
+            CREATE TABLE IF NOT EXISTS receipt_payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
-                stars_amount INTEGER NOT NULL,
+                amount_uzs INTEGER NOT NULL,
+                status TEXT DEFAULT 'pending',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
@@ -48,7 +49,7 @@ async def get_or_create_user(user_id: int, username: str | None, full_name: str 
         )
         await db.commit()
         async with db.execute(
-            "SELECT user_id, username, full_name, stars_balance, created_at FROM users WHERE user_id = ?",
+            "SELECT user_id, username, full_name, uzs_balance, created_at FROM users WHERE user_id = ?",
             (user_id,),
         ) as cur:
             row = await cur.fetchone()
@@ -56,49 +57,90 @@ async def get_or_create_user(user_id: int, username: str | None, full_name: str 
         "user_id": row[0],
         "username": row[1],
         "full_name": row[2],
-        "stars_balance": row[3],
+        "uzs_balance": row[3],
         "created_at": str(row[4] or "")[:16],
     }
 
 
-async def credit_stars(user_id: int, charge_id: str, stars: int) -> bool:
-    if stars <= 0 or not charge_id:
-        return False
+async def credit_uzs(user_id: int, amount_uzs: int) -> None:
+    if amount_uzs <= 0:
+        return
     async with aiosqlite.connect(DB_PATH) as db:
-        cur = await db.execute(
-            "INSERT OR IGNORE INTO stars_payments (charge_id, user_id, stars_amount) VALUES (?, ?, ?)",
-            (charge_id, user_id, stars),
-        )
-        if cur.rowcount == 0:
-            return False
         await db.execute(
-            "UPDATE users SET stars_balance = stars_balance + ? WHERE user_id = ?",
-            (stars, user_id),
+            "UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?",
+            (amount_uzs, user_id),
         )
         await db.commit()
-        return True
 
 
-async def deduct_stars(user_id: int, stars: int) -> bool:
-    if stars <= 0:
+async def deduct_uzs(user_id: int, amount_uzs: int) -> bool:
+    if amount_uzs <= 0:
         return False
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "UPDATE users SET stars_balance = stars_balance - ? WHERE user_id = ? AND stars_balance >= ?",
-            (stars, user_id, stars),
+            "UPDATE users SET uzs_balance = uzs_balance - ? WHERE user_id = ? AND uzs_balance >= ?",
+            (amount_uzs, user_id, amount_uzs),
         )
         await db.commit()
         return cur.rowcount > 0
 
 
-async def save_order(user_id: int, jap_order_id: int, service_id: int, service_name: str, link: str, quantity: int, stars_paid: int):
+async def create_receipt_payment(user_id: int, amount_uzs: int) -> int:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "INSERT INTO receipt_payments (user_id, amount_uzs, status) VALUES (?, ?, 'pending')",
+            (user_id, amount_uzs),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def approve_receipt_payment(payment_id: int, custom_amount: int | None = None) -> tuple[int, int] | None:
+    """To'lovni tasdiqlaydi va (user_id, amount_uzs) qaytaradi. Oldin tasdiqlangan bo'lsa None."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT user_id, amount_uzs, status FROM receipt_payments WHERE id = ?",
+            (payment_id,),
+        ) as cur:
+            row = await cur.fetchone()
+        if not row or row[2] != "pending":
+            return None
+        user_id = row[0]
+        amount_uzs = custom_amount if (custom_amount and custom_amount > 0) else row[1]
+        await db.execute(
+            "UPDATE receipt_payments SET status = 'approved', amount_uzs = ? WHERE id = ?",
+            (amount_uzs, payment_id),
+        )
+        await db.execute(
+            "UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?",
+            (amount_uzs, user_id),
+        )
+        await db.commit()
+        return user_id, amount_uzs
+
+
+async def reject_receipt_payment(payment_id: int) -> int | None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            "SELECT user_id, status FROM receipt_payments WHERE id = ?",
+            (payment_id,),
+        ) as cur:
+            row = await cur.fetchone()
+        if not row or row[1] != "pending":
+            return None
+        await db.execute("UPDATE receipt_payments SET status = 'rejected' WHERE id = ?", (payment_id,))
+        await db.commit()
+        return row[0]
+
+
+async def save_order(user_id: int, jap_order_id: int, service_id: int, service_name: str, link: str, quantity: int, uzs_paid: int):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             """
-            INSERT INTO orders (user_id, jap_order_id, service_id, service_name, link, quantity, stars_paid)
+            INSERT INTO orders (user_id, jap_order_id, service_id, service_name, link, quantity, uzs_paid)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (user_id, jap_order_id, service_id, service_name, link, quantity, stars_paid),
+            (user_id, jap_order_id, service_id, service_name, link, quantity, uzs_paid),
         )
         await db.commit()
 
@@ -106,7 +148,7 @@ async def save_order(user_id: int, jap_order_id: int, service_id: int, service_n
 async def get_user_orders(user_id: int, limit: int = 10) -> list[dict]:
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT jap_order_id, service_name, quantity, stars_paid, status, created_at FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+            "SELECT jap_order_id, service_name, quantity, uzs_paid, status, created_at FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT ?",
             (user_id, limit),
         ) as cur:
             rows = await cur.fetchall()
@@ -115,7 +157,7 @@ async def get_user_orders(user_id: int, limit: int = 10) -> list[dict]:
             "jap_order_id": r[0],
             "service_name": r[1],
             "quantity": r[2],
-            "stars_paid": r[3],
+            "uzs_paid": r[3],
             "status": r[4],
             "created_at": str(r[5] or "")[:16],
         }
@@ -127,10 +169,13 @@ async def get_admin_stats() -> dict:
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute("SELECT COUNT(*) FROM users") as c1:
             users_cnt = (await c1.fetchone())[0]
-        async with db.execute("SELECT COUNT(*), COALESCE(SUM(stars_paid), 0) FROM orders") as c2:
+        async with db.execute("SELECT COUNT(*), COALESCE(SUM(uzs_paid), 0) FROM orders") as c2:
             ord_row = await c2.fetchone()
+        async with db.execute("SELECT COALESCE(SUM(amount_uzs), 0) FROM receipt_payments WHERE status = 'approved'") as c3:
+            topup_sum = (await c3.fetchone())[0]
     return {
         "users": users_cnt,
         "orders": ord_row[0],
-        "stars_spent": ord_row[1],
+        "uzs_spent": ord_row[1],
+        "uzs_topups": topup_sum,
     }

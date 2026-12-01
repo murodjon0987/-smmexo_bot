@@ -12,8 +12,14 @@ ADMIN_IDS = {int(x.strip()) for x in _raw_admins.split(",") if x.strip().isdigit
 JAP_API_URL = os.getenv("JAP_API_URL", "https://justanotherpanel.com/api/v2").strip()
 JAP_API_KEY = os.getenv("JAP_API_KEY", "").strip()
 
-MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "50"))
-PORT = int(os.getenv("PORT", "10000"))
+CARD_1_BANK = os.getenv("CARD_1_BANK", "Uzum Bank").strip()
+CARD_1_NUMBER = os.getenv("CARD_1_NUMBER", os.getenv("CARD_NUMBER", "8600 0000 0000 0000")).strip()
+CARD_1_OWNER = os.getenv("CARD_1_OWNER", os.getenv("CARD_OWNER", "Karta egasi ko'rsatilmagan")).strip()
 
-# 1 Star ≈ $0.013 (Telegram Stars kursi bo'yicha)
-USD_PER_STAR = 0.013
+CARD_2_BANK = os.getenv("CARD_2_BANK", "Open Bank").strip()
+CARD_2_NUMBER = os.getenv("CARD_2_NUMBER", "").strip()
+CARD_2_OWNER = os.getenv("CARD_2_OWNER", CARD_1_OWNER).strip()
+
+MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "50"))
+USD_TO_UZS = float(os.getenv("USD_TO_UZS", "12800"))
+PORT = int(os.getenv("PORT", "10000"))
