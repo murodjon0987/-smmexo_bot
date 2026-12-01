@@ -20,6 +20,23 @@ CURATED_SERVICES = {
         {"service": 7335, "name": "Telegram Obunachi [Kafolatsiz]", "rate": 0.3125, "min": 500, "max": 100000},
         {"service": 7339, "name": "Telegram Obunachi [Tez, Kafolatsiz]", "rate": 0.50, "min": 10, "max": 100000},
     ],
+    ("Telegram", "korish", "refill"): [
+        {"service": 7395, "name": "Telegram Ko'rish [1 post, Tushmaydi]", "rate": 0.0013, "min": 10, "max": 100000},
+        {"service": 7381, "name": "Telegram Ko'rish [1 post, Tez, Tushmaydi]", "rate": 0.0063, "min": 50, "max": 100000},
+        {"service": 7383, "name": "Telegram Ko'rish [Tezkor, Tushmaydi]", "rate": 0.0088, "min": 50, "max": 100000},
+        {"service": 7384, "name": "Telegram Ko'rish [Oxirgi 5 post, Tushmaydi]", "rate": 0.05, "min": 10, "max": 100000},
+        {"service": 7385, "name": "Telegram Ko'rish [Oxirgi 10 post, Tushmaydi]", "rate": 0.0875, "min": 10, "max": 100000},
+        {"service": 7386, "name": "Telegram Ko'rish [Oxirgi 20 post, Tushmaydi]", "rate": 0.1625, "min": 10, "max": 100000},
+        {"service": 7392, "name": "Telegram Ko'rish [Oxirgi 50 post, Super Tez]", "rate": 0.25, "min": 10, "max": 100000},
+    ],
+    ("Telegram", "korish", "cheap"): [
+        {"service": 10032, "name": "Telegram Ko'rish [Oxirgi post, Arzon]", "rate": 0.0032, "min": 10, "max": 100000},
+        {"service": 8811, "name": "Telegram Ko'rish [Istalgan post, Arzon]", "rate": 0.0069, "min": 20, "max": 100000},
+        {"service": 6584, "name": "Telegram Ko'rish [Post, Arzon]", "rate": 0.013, "min": 100, "max": 100000},
+        {"service": 10033, "name": "Telegram Ko'rish [Oxirgi 5 post, Arzon]", "rate": 0.0157, "min": 10, "max": 100000},
+        {"service": 10034, "name": "Telegram Ko'rish [Oxirgi 10 post, Arzon]", "rate": 0.0307, "min": 10, "max": 100000},
+        {"service": 10036, "name": "Telegram Ko'rish [Oxirgi 20 post, Arzon]", "rate": 0.0613, "min": 10, "max": 100000},
+    ],
 }
 
 
