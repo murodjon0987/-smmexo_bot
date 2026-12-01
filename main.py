@@ -362,13 +362,11 @@ async def cb_subcat(callback: types.CallbackQuery):
     combined = []
     for s in refill_list:
         item = dict(s)
-        if "kafolat" not in item["name"].lower():
-            item["name"] = f"✅ {item['name']}"
+        item["_tag"] = "✅ Garant"
         combined.append(item)
     for s in cheap_list:
         item = dict(s)
-        if "arzon" not in item["name"].lower() and "kafolat" not in item["name"].lower():
-            item["name"] = f"⚡ {item['name']}"
+        item["_tag"] = "⚡ Garantsiz"
         combined.append(item)
     combined.sort(key=lambda x: float(x.get("rate", 999)))
     top = combined[:10]
@@ -406,8 +404,8 @@ async def cb_subcat(callback: types.CallbackQuery):
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        uz_name = translate_service_name(str(s.get("name", "")))[:34]
-        rows.append([InlineKeyboardButton(text=f"{uz_name} ({fmt_uzs(uzs_1k)} so'm/1k)", callback_data=f"srv:{sid}")])
+        tag = s.get("_tag", "✅ Garant" if "kafolat" in str(s.get("name", "")).lower() else "⚡ Garantsiz")
+        rows.append([InlineKeyboardButton(text=f"{tag} — {fmt_uzs(uzs_1k)} so'm/1k", callback_data=f"srv:{sid}")])
 
     await callback.message.edit_text(
         f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:",
@@ -470,8 +468,8 @@ async def cb_tier(callback: types.CallbackQuery):
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        uz_name = translate_service_name(str(s.get("name", "")))[:34]
-        rows.append([InlineKeyboardButton(text=f"{uz_name} ({fmt_uzs(uzs_1k)} so'm/1k)", callback_data=f"srv:{sid}")])
+        tag = s.get("_tag", "✅ Garant" if "kafolat" in str(s.get("name", "")).lower() else "⚡ Garantsiz")
+        rows.append([InlineKeyboardButton(text=f"{tag} — {fmt_uzs(uzs_1k)} so'm/1k", callback_data=f"srv:{sid}")])
 
     await callback.message.edit_text(
         f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:",
