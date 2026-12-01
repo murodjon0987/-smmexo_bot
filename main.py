@@ -401,18 +401,16 @@ async def cb_subcat(callback: types.CallbackQuery):
         await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi.")
         return
 
-    lines = [f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:\n"]
     rows = []
-    for idx, s in enumerate(top, 1):
+    for s in top:
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        uz_name = translate_service_name(str(s.get("name", "")))
-        lines.append(f"{idx}. <b>{uz_name}</b> — <code>{fmt_uzs(uzs_1k)} so'm</code> (1 000 ta)")
-        rows.append([InlineKeyboardButton(text=f"{idx}️⃣ {fmt_uzs(uzs_1k)} so'm / 1 000 ta", callback_data=f"srv:{sid}")])
+        uz_name = translate_service_name(str(s.get("name", "")))[:34]
+        rows.append([InlineKeyboardButton(text=f"{uz_name} ({fmt_uzs(uzs_1k)} so'm/1k)", callback_data=f"srv:{sid}")])
 
     await callback.message.edit_text(
-        "\n".join(lines),
+        f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         parse_mode="HTML",
     )
@@ -467,18 +465,16 @@ async def cb_tier(callback: types.CallbackQuery):
             await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi. Boshqa turini tanlab ko'ring.")
             return
 
-    lines = [f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:\n"]
     rows = []
-    for idx, s in enumerate(top, 1):
+    for s in top:
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        uz_name = translate_service_name(str(s.get("name", "")))
-        lines.append(f"{idx}. <b>{uz_name}</b> — <code>{fmt_uzs(uzs_1k)} so'm</code> (1 000 ta)")
-        rows.append([InlineKeyboardButton(text=f"{idx}️⃣ {fmt_uzs(uzs_1k)} so'm / 1 000 ta", callback_data=f"srv:{sid}")])
+        uz_name = translate_service_name(str(s.get("name", "")))[:34]
+        rows.append([InlineKeyboardButton(text=f"{uz_name} ({fmt_uzs(uzs_1k)} so'm/1k)", callback_data=f"srv:{sid}")])
 
     await callback.message.edit_text(
-        "\n".join(lines),
+        f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         parse_mode="HTML",
     )
