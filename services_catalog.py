@@ -37,6 +37,21 @@ CURATED_SERVICES = {
         {"service": 10034, "name": "Telegram Ko'rish [Oxirgi 10 post, Arzon]", "rate": 0.0307, "min": 10, "max": 100000},
         {"service": 10036, "name": "Telegram Ko'rish [Oxirgi 20 post, Arzon]", "rate": 0.0613, "min": 10, "max": 100000},
     ],
+    ("Telegram", "layk", "refill"): [
+        {"service": 8485, "name": "Telegram Ijobiy Reaksiyalar + Ko'rish", "rate": 0.0425, "min": 1, "max": 40000},
+        {"service": 7951, "name": "Telegram Aralash Reaksiyalar [30 kun]", "rate": 0.0619, "min": 10, "max": 100000},
+        {"service": 8613, "name": "Telegram Salbiy Reaksiyalar + Ko'rish", "rate": 0.0619, "min": 10, "max": 100000},
+        {"service": 7954, "name": "Telegram Reaksiya 👍 [30 kun]", "rate": 0.0732, "min": 10, "max": 100000},
+        {"service": 7956, "name": "Telegram Reaksiya ❤️ [30 kun]", "rate": 0.0732, "min": 10, "max": 100000},
+        {"service": 7955, "name": "Telegram Reaksiya 🔥 [30 kun]", "rate": 0.0732, "min": 10, "max": 100000},
+    ],
+    ("Telegram", "layk", "cheap"): [
+        {"service": 7258, "name": "Telegram Reaksiya 👍 + Ko'rish [Arzon]", "rate": 0.0418, "min": 1, "max": 50000},
+        {"service": 7256, "name": "Telegram Ijobiy Reaksiyalar + Ko'rish", "rate": 0.0425, "min": 1, "max": 100000},
+        {"service": 7264, "name": "Telegram Reaksiya ❤️ + Ko'rish [Arzon]", "rate": 0.0429, "min": 2, "max": 40000},
+        {"service": 7263, "name": "Telegram Reaksiya 🔥 + Ko'rish [Arzon]", "rate": 0.05, "min": 10, "max": 40000},
+        {"service": 7257, "name": "Telegram Salbiy Reaksiyalar + Ko'rish", "rate": 0.0825, "min": 10, "max": 100000},
+    ],
 }
 
 
