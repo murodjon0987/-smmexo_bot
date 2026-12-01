@@ -52,6 +52,22 @@ CURATED_SERVICES = {
         {"service": 7263, "name": "Telegram Reaksiya 🔥 + Ko'rish [Arzon]", "rate": 0.05, "min": 10, "max": 40000},
         {"service": 7257, "name": "Telegram Salbiy Reaksiyalar + Ko'rish", "rate": 0.0825, "min": 10, "max": 100000},
     ],
+    ("Instagram", "obuna", "refill"): [
+        {"service": 10321, "name": "Instagram Obunachi [30 kun kafolat]", "rate": 1.1125, "min": 10, "max": 100000},
+        {"service": 2162, "name": "Instagram Obunachi [30 kun, Tez]", "rate": 1.4625, "min": 10, "max": 100000},
+        {"service": 9431, "name": "Instagram Obunachi [60 kun kafolat]", "rate": 1.65, "min": 10, "max": 100000},
+        {"service": 6591, "name": "Instagram Obunachi [30 kun, 50K/kun]", "rate": 1.9375, "min": 10, "max": 100000},
+        {"service": 1766, "name": "Instagram HQ Obunachi [30 kun kafolat]", "rate": 2.00, "min": 10, "max": 100000},
+        {"service": 10456, "name": "Instagram Obunachi [30 kun avto]", "rate": 2.025, "min": 10, "max": 100000},
+        {"service": 2946, "name": "Instagram Jonli Obunachi [30 kun]", "rate": 2.875, "min": 10, "max": 100000},
+        {"service": 10363, "name": "Instagram Obunachi [30 kun, Barqaror]", "rate": 3.75, "min": 10, "max": 100000},
+    ],
+    ("Instagram", "obuna", "cheap"): [
+        {"service": 10350, "name": "Instagram Obunachi [Eng arzon]", "rate": 0.66, "min": 10, "max": 100000},
+        {"service": 10354, "name": "Instagram Obunachi [Arzon, Tez]", "rate": 1.05, "min": 10, "max": 50000},
+        {"service": 1757, "name": "Instagram Obunachi [Kafolatsiz]", "rate": 1.25, "min": 10, "max": 100000},
+        {"service": 10476, "name": "Instagram Obunachi [20K/kun]", "rate": 2.50, "min": 10, "max": 100000},
+    ],
 }
 
 
