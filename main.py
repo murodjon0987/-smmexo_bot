@@ -400,16 +400,18 @@ async def cb_tier(callback: types.CallbackQuery):
             await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi. Boshqa turini tanlab ko'ring.")
             return
 
+    lines = [f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:\n"]
     rows = []
-    for s in top:
+    for idx, s in enumerate(top, 1):
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        uz_name = translate_service_name(str(s.get("name", "")))[:30]
-        rows.append([InlineKeyboardButton(text=f"{uz_name} ({fmt_uzs(uzs_1k)} so'm/1k)", callback_data=f"srv:{sid}")])
+        uz_name = translate_service_name(str(s.get("name", "")))
+        lines.append(f"{idx}. <b>{uz_name}</b> — <code>{fmt_uzs(uzs_1k)} so'm</code> (1 000 ta)")
+        rows.append([InlineKeyboardButton(text=f"{idx}️⃣ {fmt_uzs(uzs_1k)} so'm / 1 000 ta", callback_data=f"srv:{sid}")])
 
     await callback.message.edit_text(
-        f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:",
+        "\n".join(lines),
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         parse_mode="HTML",
     )
@@ -438,7 +440,8 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
     await callback.message.answer(
         f"📌 <b>{uz_name}</b>\n"
         f"📉 Min: <b>{srv.get('min')}</b> | 📈 Max: <b>{srv.get('max')}</b>\n\n"
-        "Endi kanal/post havolasini (link) yuboring 👇",
+        "🔗 <b>1-qadam:</b> Kanal, profil yoki post havolasini (link) yuboring\n"
+        "<i>(Masalan: https://t.me/kanal yoki https://instagram.com/...)</i> 👇",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
