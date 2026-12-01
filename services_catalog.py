@@ -63,10 +63,14 @@ CURATED_SERVICES = {
         {"service": 10363, "name": "Instagram Obunachi [30 kun, Barqaror]", "rate": 3.75, "min": 10, "max": 100000},
     ],
     ("Instagram", "obuna", "cheap"): [
-        {"service": 10350, "name": "Instagram Obunachi [Eng arzon]", "rate": 0.66, "min": 10, "max": 100000},
+        {"service": 6330, "name": "Instagram Obunachi [Eng arzon, 150K/kun]", "rate": 0.375, "min": 1, "max": 100000},
+        {"service": 10181, "name": "Instagram Obunachi [Arzon, 50K/kun]", "rate": 0.4375, "min": 100, "max": 50000},
+        {"service": 720, "name": "Instagram Obunachi [Tezkor, 100K/kun]", "rate": 0.5625, "min": 10, "max": 100000},
+        {"service": 10324, "name": "Instagram Obunachi [Kafolatsiz]", "rate": 0.625, "min": 10, "max": 100000},
+        {"service": 10350, "name": "Instagram Obunachi [100K/kun]", "rate": 0.66, "min": 10, "max": 100000},
+        {"service": 9139, "name": "Instagram Obunachi [HQ, 15+ post]", "rate": 0.7425, "min": 10, "max": 100000},
         {"service": 10354, "name": "Instagram Obunachi [Arzon, Tez]", "rate": 1.05, "min": 10, "max": 50000},
         {"service": 1757, "name": "Instagram Obunachi [Kafolatsiz]", "rate": 1.25, "min": 10, "max": 100000},
-        {"service": 10476, "name": "Instagram Obunachi [20K/kun]", "rate": 2.50, "min": 10, "max": 100000},
     ],
 }
 
