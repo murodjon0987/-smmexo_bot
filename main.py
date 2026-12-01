@@ -18,6 +18,7 @@ from aiogram.types import (
 import config
 import database as db
 import jap_api
+import services_catalog
 
 if not config.BOT_TOKEN:
     raise ValueError("BOT_TOKEN topilmadi! .env faylini tekshiring.")
@@ -356,43 +357,48 @@ async def cb_tier(callback: types.CallbackQuery):
     plat = parts[1]
     sub = parts[2] if len(parts) > 3 else "obuna"
     tier = parts[3] if len(parts) > 3 else parts[2]
-    await callback.answer("⏳ Xizmatlar yuklanmoqda...")
-    try:
-        services = await get_cached_services()
-    except Exception as e:
-        logger.exception(f"JAP services fetch error: {e}")
-        await callback.message.edit_text("⚠️ Xizmatlarni yuklashda xatolik. Render'da JAP_API_KEY kiritilganini tekshiring.")
-        return
+    curated = services_catalog.CURATED_SERVICES.get((plat, sub, tier))
+    if curated:
+        top = curated
+        await callback.answer()
+    else:
+        await callback.answer("⏳ Xizmatlar yuklanmoqda...")
+        try:
+            services = await get_cached_services()
+        except Exception as e:
+            logger.exception(f"JAP services fetch error: {e}")
+            await callback.message.edit_text("⚠️ Xizmatlarni yuklashda xatolik. Render'da JAP_API_KEY kiritilganini tekshiring.")
+            return
 
-    sub_keywords = {
-        "obuna": ("follower", "subscriber", "member"),
-        "korish": ("view", "watch"),
-        "layk": ("like", "reaction"),
-        "izoh": ("comment", "share", "repost"),
-    }
-    kws = sub_keywords.get(sub, ("follower",))
+        sub_keywords = {
+            "obuna": ("follower", "subscriber", "member"),
+            "korish": ("view", "watch"),
+            "layk": ("like", "reaction"),
+            "izoh": ("comment", "share", "repost"),
+        }
+        kws = sub_keywords.get(sub, ("follower",))
 
-    filtered = []
-    for s in services:
-        name = str(s.get("name", ""))
-        cat = str(s.get("category", ""))
-        hay = (name + " " + cat).lower()
-        if plat.lower() not in hay:
-            continue
-        if not any(k in hay for k in kws):
-            continue
-        has_refill = bool(s.get("refill")) or "refill" in name.lower()
-        if tier == "refill" and not has_refill:
-            continue
-        if tier == "cheap" and has_refill:
-            continue
-        filtered.append(s)
+        filtered = []
+        for s in services:
+            name = str(s.get("name", ""))
+            cat = str(s.get("category", ""))
+            hay = (name + " " + cat).lower()
+            if plat.lower() not in hay:
+                continue
+            if not any(k in hay for k in kws):
+                continue
+            has_refill = bool(s.get("refill")) or "refill" in name.lower()
+            if tier == "refill" and not has_refill:
+                continue
+            if tier == "cheap" and has_refill:
+                continue
+            filtered.append(s)
 
-    filtered.sort(key=lambda x: float(x.get("rate", 999)))
-    top = filtered[:10]
-    if not top:
-        await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi. Boshqa turini tanlab ko'ring.")
-        return
+        filtered.sort(key=lambda x: float(x.get("rate", 999)))
+        top = filtered[:10]
+        if not top:
+            await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi. Boshqa turini tanlab ko'ring.")
+            return
 
     rows = []
     for s in top:
@@ -412,8 +418,10 @@ async def cb_tier(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("srv:"))
 async def cb_service(callback: types.CallbackQuery, state: FSMContext):
     sid = int(callback.data.split(":", 1)[1])
-    services = await get_cached_services()
-    srv = next((x for x in services if int(x.get("service", 0)) == sid), None)
+    srv = services_catalog.find_curated_service(sid)
+    if not srv:
+        services = await get_cached_services()
+        srv = next((x for x in services if int(x.get("service", 0)) == sid), None)
     if not srv:
         await callback.answer("Xizmat topilmadi.", show_alert=True)
         return

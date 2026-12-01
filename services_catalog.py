@@ -1,0 +1,31 @@
+# Saralangan SMM xizmatlar katalogi (JAP original narxlarida, max 100 000 gacha)
+# Keyinchalik ustiga foiz qo'shish uchun config.MARKUP_PERCENT ishlatiladi.
+
+CURATED_SERVICES = {
+    ("Telegram", "obuna", "refill"): [
+        {"service": 7330, "name": "Telegram Obunachi [3 kun kafolat]", "rate": 0.0744, "min": 500, "max": 100000},
+        {"service": 7102, "name": "Telegram Obunachi [7 kun kafolat]", "rate": 0.118, "min": 20, "max": 100000},
+        {"service": 8091, "name": "Telegram Obunachi [14 kun avto-kafolat]", "rate": 0.1844, "min": 10, "max": 100000},
+        {"service": 8525, "name": "Telegram HQ Obunachi [30 kun kafolat]", "rate": 0.2257, "min": 100, "max": 100000},
+        {"service": 6685, "name": "Telegram Ochiq Kanal [Umrbod kafolat]", "rate": 0.25, "min": 100, "max": 100000},
+        {"service": 8523, "name": "Telegram Obunachi [30 kun kafolat]", "rate": 0.2704, "min": 10, "max": 50000},
+        {"service": 10433, "name": "Telegram Kanal/Guruh [90 kun kafolat]", "rate": 0.285, "min": 100, "max": 100000},
+        {"service": 817, "name": "Telegram HQ Obunachi [365 kun kafolat]", "rate": 0.50, "min": 10, "max": 100000},
+        {"service": 7762, "name": "Telegram Rossiya HQ [30 kun kafolat]", "rate": 0.76, "min": 10, "max": 100000},
+        {"service": 10114, "name": "Telegram Premium Obunachi [7 kun kafolat]", "rate": 1.625, "min": 10, "max": 100000},
+    ],
+    ("Telegram", "obuna", "cheap"): [
+        {"service": 7326, "name": "Telegram Obunachi [Tezkor, Kafolatsiz]", "rate": 0.1625, "min": 500, "max": 80000},
+        {"service": 7333, "name": "Telegram Obunachi [Kam tushish]", "rate": 0.20, "min": 500, "max": 100000},
+        {"service": 7335, "name": "Telegram Obunachi [Kafolatsiz]", "rate": 0.3125, "min": 500, "max": 100000},
+        {"service": 7339, "name": "Telegram Obunachi [Tez, Kafolatsiz]", "rate": 0.50, "min": 10, "max": 100000},
+    ],
+}
+
+
+def find_curated_service(service_id: int) -> dict | None:
+    for items in CURATED_SERVICES.values():
+        for s in items:
+            if s["service"] == service_id:
+                return s
+    return None

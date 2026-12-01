@@ -20,6 +20,6 @@ CARD_2_BANK = os.getenv("CARD_2_BANK", "Open Bank").strip()
 CARD_2_NUMBER = os.getenv("CARD_2_NUMBER", "").strip()
 CARD_2_OWNER = os.getenv("CARD_2_OWNER", CARD_1_OWNER).strip()
 
-MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "50"))
+MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "0"))
 USD_TO_UZS = float(os.getenv("USD_TO_UZS", "12800"))
 PORT = int(os.getenv("PORT", "10000"))
