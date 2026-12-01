@@ -337,18 +337,65 @@ async def cb_platform(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("sub:"))
 async def cb_subcat(callback: types.CallbackQuery):
     _, plat, sub = callback.data.split(":", 2)
-    ikb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="✅ Kafolatli (Refill)", callback_data=f"tier:{plat}:{sub}:refill")],
-            [InlineKeyboardButton(text="⚡ Arzon (Kafolatsiz)", callback_data=f"tier:{plat}:{sub}:cheap")],
+    refill_list = services_catalog.CURATED_SERVICES.get((plat, sub, "refill"), [])
+    cheap_list = services_catalog.CURATED_SERVICES.get((plat, sub, "cheap"), [])
+    combined = []
+    for s in refill_list:
+        item = dict(s)
+        if "kafolat" not in item["name"].lower():
+            item["name"] = f"✅ {item['name']}"
+        combined.append(item)
+    for s in cheap_list:
+        item = dict(s)
+        if "arzon" not in item["name"].lower() and "kafolat" not in item["name"].lower():
+            item["name"] = f"⚡ {item['name']}"
+        combined.append(item)
+    combined.sort(key=lambda x: float(x.get("rate", 999)))
+    top = combined[:10]
+
+    if not top:
+        await callback.answer("Xizmatlar yuklanmoqda...")
+        try:
+            services = await get_cached_services()
+        except Exception:
+            await callback.message.edit_text("⚠️ Xizmatlarni yuklashda xatolik.")
+            return
+        sub_keywords = {
+            "obuna": ("follower", "subscriber", "member"),
+            "korish": ("view", "watch"),
+            "layk": ("like", "reaction"),
+            "izoh": ("comment", "share", "repost"),
+        }
+        kws = sub_keywords.get(sub, ("follower",))
+        filtered = [
+            s for s in services
+            if plat.lower() in (str(s.get("name", "")) + " " + str(s.get("category", ""))).lower()
+            and any(k in (str(s.get("name", "")) + " " + str(s.get("category", ""))).lower() for k in kws)
         ]
-    )
+        filtered.sort(key=lambda x: float(x.get("rate", 999)))
+        top = filtered[:10]
+    else:
+        await callback.answer()
+
+    if not top:
+        await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi.")
+        return
+
+    lines = [f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:\n"]
+    rows = []
+    for idx, s in enumerate(top, 1):
+        sid = s["service"]
+        rate = float(s.get("rate", 0))
+        uzs_1k = calc_uzs_price(rate, 1000)
+        uz_name = translate_service_name(str(s.get("name", "")))
+        lines.append(f"{idx}. <b>{uz_name}</b> — <code>{fmt_uzs(uzs_1k)} so'm</code> (1 000 ta)")
+        rows.append([InlineKeyboardButton(text=f"{idx}️⃣ {fmt_uzs(uzs_1k)} so'm / 1 000 ta", callback_data=f"srv:{sid}")])
+
     await callback.message.edit_text(
-        f"🌐 <b>{plat}</b>\n\nKafolat turini tanlang:",
-        reply_markup=ikb,
+        "\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         parse_mode="HTML",
     )
-    await callback.answer()
 
 
 @dp.callback_query(F.data.startswith("tier:"))
