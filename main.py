@@ -547,10 +547,46 @@ async def step_quantity(message: types.Message, state: FSMContext):
         return
 
     uzs_needed = calc_uzs_price(data["rate"], qty)
-    u = await db.get_or_create_user(message.from_user.id, message.from_user.username, message.from_user.full_name)
+    await state.update_data(quantity=qty, uzs_needed=uzs_needed)
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=f"✅ Tasdiqlash ({fmt_uzs(uzs_needed)} so'm)", callback_data="confirm_order")],
+            [InlineKeyboardButton(text="❌ Bekor qilish", callback_data="cancel_order")],
+        ]
+    )
+    await message.answer(
+        "🧾 <b>Buyurtmani tasdiqlang:</b>\n\n"
+        f"📌 <b>Xizmat:</b> {data['service_name']}\n"
+        f"🔗 <b>Havola:</b> {data['link']}\n"
+        f"🔢 <b>Miqdor:</b> {qty} ta\n"
+        f"💰 <b>Jami summa:</b> <b>{fmt_uzs(uzs_needed)} so'm</b>",
+        reply_markup=ikb,
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data == "cancel_order")
+async def cb_cancel_order(callback: types.CallbackQuery, state: FSMContext):
+    await state.clear()
+    await callback.answer("Bekor qilindi.")
+    await callback.message.edit_text("❌ Buyurtma bekor qilindi.")
+
+
+@dp.callback_query(F.data == "confirm_order")
+async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    if not data or "quantity" not in data:
+        await callback.answer("Buyurtma muddati tugagan, qaytadan boshlang.", show_alert=True)
+        return
+    qty = data["quantity"]
+    uzs_needed = data["uzs_needed"]
+    user_id = callback.from_user.id
+
+    u = await db.get_or_create_user(user_id, callback.from_user.username, callback.from_user.full_name)
     if u["uzs_balance"] < uzs_needed:
         await state.clear()
-        await message.answer(
+        await callback.answer("❌ Balans yetarli emas!", show_alert=True)
+        await callback.message.answer(
             f"❌ Balansingiz yetarli emas!\n"
             f"Kerak: <b>{fmt_uzs(uzs_needed)} so'm</b> | Sizda: <b>{fmt_uzs(u['uzs_balance'])} so'm</b>\n\n"
             "Avval <b>«💳 Balans to'ldirish»</b> tugmasi orqali balansni to'ldiring.",
@@ -559,16 +595,17 @@ async def step_quantity(message: types.Message, state: FSMContext):
         )
         return
 
-    if not await db.deduct_uzs(message.from_user.id, uzs_needed):
+    if not await db.deduct_uzs(user_id, uzs_needed):
         await state.clear()
-        await message.answer("❌ Balans yetarli emas.", reply_markup=main_kb())
+        await callback.answer("❌ Balans yetarli emas.", show_alert=True)
         return
 
+    await callback.answer("⏳ Buyurtma yuborilmoqda...")
     try:
         res = await jap_api.add_order(data["service_id"], data["link"], qty)
         jap_order_id = int(res.get("order", 0))
         await db.save_order(
-            message.from_user.id,
+            user_id,
             jap_order_id,
             data["service_id"],
             data["service_name"],
@@ -577,19 +614,18 @@ async def step_quantity(message: types.Message, state: FSMContext):
             uzs_needed,
         )
         await state.clear()
-        await message.answer(
+        await callback.message.edit_text(
             f"✅ <b>Buyurtma qabul qilindi!</b>\n\n"
             f"🆔 Buyurtma ID: <code>{jap_order_id}</code>\n"
-            f"🔢 Miqdor: <b>{qty}</b>\n"
+            f"🔢 Miqdor: <b>{qty} ta</b>\n"
             f"💰 Yechilgan summa: <b>{fmt_uzs(uzs_needed)} so'm</b>",
-            reply_markup=main_kb(),
             parse_mode="HTML",
         )
     except Exception as e:
         logger.exception(f"JAP add_order error: {e}")
-        await db.credit_uzs(message.from_user.id, uzs_needed)
+        await db.credit_uzs(user_id, uzs_needed)
         await state.clear()
-        await message.answer("⚠️ Buyurtma yuborishda xatolik yuz berdi, balansingiz qaytarildi.", reply_markup=main_kb())
+        await callback.message.edit_text("⚠️ Buyurtma yuborishda xatolik yuz berdi, balansingiz qaytarildi.")
 
 
 @dp.message(F.text == "📦 Buyurtmalarim")
