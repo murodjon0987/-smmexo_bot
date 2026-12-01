@@ -496,6 +496,7 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         return
 
     uz_name = translate_service_name(str(srv.get("name", "")))
+    uzs_1k = calc_uzs_price(float(srv.get("rate", 0)), 1000)
     await state.set_state(OrderStates.waiting_for_link)
     await state.update_data(
         service_id=sid,
@@ -505,8 +506,11 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         max_q=int(srv.get("max", 10000)),
     )
     await callback.message.answer(
-        f"📌 <b>{uz_name}</b>\n"
-        f"📉 Min: <b>{srv.get('min')}</b> | 📈 Max: <b>{srv.get('max')}</b>\n\n"
+        f"📌 <b>{uz_name}</b>\n\n"
+        f"💰 <b>Narxi:</b> {fmt_uzs(uzs_1k)} so'm (1 000 ta uchun)\n"
+        f"📉 <b>Min:</b> {srv.get('min')} | 📈 <b>Max:</b> {srv.get('max')}\n"
+        f"⏱ <b>Boshlanish vaqti:</b> 0–1 soat ichida\n"
+        f"🚀 <b>Bajarilish tezligi:</b> 10K–100K / kun\n\n"
         "🔗 <b>1-qadam:</b> Kanal, profil yoki post havolasini (link) yuboring\n"
         "<i>(Masalan: https://t.me/kanal yoki https://instagram.com/...)</i> 👇",
         reply_markup=back_kb(),
