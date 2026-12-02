@@ -501,7 +501,7 @@ async def cb_subcat(callback: types.CallbackQuery):
                 return f"Salbiy Reaksiya (🤮😡😢👎) - {fmt_uzs(uzs_1k)} so'm"
             if "aralash" in low or "mix" in low:
                 return f"Aralash Reaksiya (🎭) - {fmt_uzs(uzs_1k)} so'm"
-            m_em = _re.findall(r"[👍👎❤️🔥🥰👏🤩😡😢🤮💩🙏👌🕊🤡🥱🥴😍🐳💔🤣😭🎉⚡]", raw_n)
+            m_em = _re.findall(r"(?:❤️|👍|👎|🔥|🥰|👏|🤩|😡|😢|🤮|💩|🙏|👌|🕊|🤡|🥱|🥴|😍|🐳|💔|🤣|😭|🎉|⚡)", raw_n)
             if m_em:
                 em_str = "".join(dict.fromkeys(m_em))
                 return f"Reaksiya ({em_str}) - {fmt_uzs(uzs_1k)} so'm"
@@ -628,7 +628,7 @@ async def cb_tier(callback: types.CallbackQuery):
                 return f"Salbiy Reaksiya (🤮😡😢👎) - {fmt_uzs(uzs_1k)} so'm"
             if "aralash" in low or "mix" in low:
                 return f"Aralash Reaksiya (🎭) - {fmt_uzs(uzs_1k)} so'm"
-            m_em = _re.findall(r"[👍👎❤️🔥🥰👏🤩😡😢🤮💩🙏👌🕊🤡🥱🥴😍🐳💔🤣😭🎉⚡]", raw_n)
+            m_em = _re.findall(r"(?:❤️|👍|👎|🔥|🥰|👏|🤩|😡|😢|🤮|💩|🙏|👌|🕊|🤡|🥱|🥴|😍|🐳|💔|🤣|😭|🎉|⚡)", raw_n)
             if m_em:
                 em_str = "".join(dict.fromkeys(m_em))
                 return f"Reaksiya ({em_str}) - {fmt_uzs(uzs_1k)} so'm"
