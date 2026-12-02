@@ -216,3 +216,20 @@ async def get_all_user_ids() -> list[int]:
         async with db.execute("SELECT user_id FROM users") as cur:
             rows = await cur.fetchall()
     return [r[0] for r in rows]
+
+
+async def get_users_summary(limit: int = 20) -> list[dict]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT u.user_id, u.full_name, u.username, u.uzs_balance,
+                   COALESCE((SELECT SUM(t.amount_uzs) FROM topups t WHERE t.user_id = u.user_id AND t.status = 'approved'), 0) AS total_topup
+            FROM users u
+            ORDER BY total_topup DESC, u.uzs_balance DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ) as cur:
+            rows = await cur.fetchall()
+    return [dict(r) for r in rows]

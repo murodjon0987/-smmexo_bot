@@ -58,7 +58,7 @@ def main_kb() -> ReplyKeyboardMarkup:
         keyboard=[
             [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="📦 Buyurtmalarim")],
             [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="👥 Do'st taklif qilish")],
-            [KeyboardButton(text="👤 Profilim")],
+            [KeyboardButton(text="👤 Profilim"), KeyboardButton(text="📖 Qo'llanma")],
         ],
         resize_keyboard=True,
     )
@@ -881,6 +881,26 @@ async def cb_refill_order(callback: types.CallbackQuery):
         await callback.answer("⚠️ Refill so'rovida xatolik yuz berdi.", show_alert=True)
 
 
+@dp.message(F.text == "📖 Qo'llanma")
+async def btn_guide(message: types.Message, state: FSMContext):
+    await state.clear()
+    await message.answer(
+        "📖 <b>Qo'llanma va tez-tez so'raladigan savollar:</b>\n\n"
+        "1️⃣ <b>Link (havola) qanday olinadi?</b>\n"
+        "• Telegram: kanal/guruh yoki post ustiga bosib <i>Havolani nusxalash</i>.\n"
+        "• Instagram / TikTok / YouTube: profil yoki video ustidagi 3 nuqta → <i>Ulashish → Havolani nusxalash</i>.\n\n"
+        "2️⃣ <b>Buyurtma qancha vaqtda ketadi?</b>\n"
+        "Odatda 1–15 daqiqa ichida boshlanadi. Katta hajmdagi buyurtmalar 1–24 soat ichida bosqichma-bosqich bajariladi.\n\n"
+        "3️⃣ <b>Garant (Kafolat) nima?</b>\n"
+        "• ♻️ <b>30/60/90/365 Kun / Umrbod</b> — agar obunachi tushib ketsa, <b>📦 Buyurtmalarim</b> ichidagi <b>♻️ Refill</b> tugmasi orqali bepul qayta tiklanadi.\n"
+        "• 🔥 <b>Arzon / ⚡ Kafolatsiz</b> — arzon narxli, lekin tushib ketsa qayta tiklanmaydi.\n\n"
+        "4️⃣ <b>Buyurtma bekor bo'lsa nima bo'ladi?</b>\n"
+        "Pul avtomatik tarzda balansingizga qaytariladi!",
+        reply_markup=main_kb(),
+        parse_mode="HTML",
+    )
+
+
 @dp.message(Command("admin"))
 async def cmd_admin(message: types.Message):
     if message.from_user.id not in config.ADMIN_IDS:
@@ -899,7 +919,49 @@ async def cmd_admin(message: types.Message):
         f"💰 Tasdiqlangan to'lovlar: <b>{fmt_uzs(st['uzs_topups'])} so'm</b>\n"
         f"🛒 Buyurtmalar summasi: <b>{fmt_uzs(st['uzs_spent'])} so'm</b>\n"
         f"💵 JAP Panel balansi: <b>{jap_bal}</b>\n\n"
-        "📢 Barchaga xabar yuborish: /rassilka",
+        "📢 Barchaga xabar yuborish: /rassilka\n"
+        "👥 Foydalanuvchilar va kirimlar: /users\n"
+        "💰 Balans qo'shish/ayirish: <code>/addbal ID SUMMA</code>",
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("users"))
+async def cmd_users(message: types.Message):
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    users = await db.get_users_summary(limit=25)
+    if not users:
+        await message.answer("Foydalanuvchilar yo'q.")
+        return
+    lines = ["👥 <b>Top 25 foydalanuvchilar (kirim bo'yicha):</b>\n"]
+    for u in users:
+        uname = f"@{u['username']}" if u.get("username") else u.get("full_name", "Noma'lum")
+        lines.append(
+            f"• <code>{u['user_id']}</code> | {uname} | Balans: <b>{fmt_uzs(u['uzs_balance'])}</b> | Kirim: <b>{fmt_uzs(u['total_topup'])} so'm</b>"
+        )
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+@dp.message(Command("addbal"))
+async def cmd_addbal(message: types.Message):
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    parts = message.text.split()
+    if len(parts) != 3:
+        await message.answer("Ishlatish: <code>/addbal USER_ID SUMMA</code>\nMasalan: <code>/addbal 123456789 5000</code>", parse_mode="HTML")
+        return
+    try:
+        uid = int(parts[1])
+        amount = int(parts[2])
+    except ValueError:
+        await message.answer("❌ ID va summa raqam bo'lishi kerak.")
+        return
+    await db.add_balance(uid, amount)
+    new_bal = await db.get_balance(uid)
+    await message.answer(
+        f"✅ <code>{uid}</code> balansiga <b>{fmt_uzs(amount)} so'm</b> qo'shildi.\n"
+        f"💳 Yangi balans: <b>{fmt_uzs(new_bal)} so'm</b>",
         parse_mode="HTML",
     )
 
