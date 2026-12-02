@@ -529,11 +529,17 @@ async def cb_subcat(callback: types.CallbackQuery):
         return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
 
     rows = []
+    seen_labels = set()
     for s in top:
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        rows.append([InlineKeyboardButton(text=_format_btn_label(s, uzs_1k), callback_data=f"srv:{sid}")])
+        lbl = _format_btn_label(s, uzs_1k)
+        lbl_key = lbl.rsplit(" - ", 1)[0]
+        if lbl_key in seen_labels:
+            continue
+        seen_labels.add(lbl_key)
+        rows.append([InlineKeyboardButton(text=lbl, callback_data=f"srv:{sid}")])
     rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
 
     await callback.message.edit_text(
@@ -635,11 +641,17 @@ async def cb_tier(callback: types.CallbackQuery):
         return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
 
     rows = []
+    seen_labels = set()
     for s in top:
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        rows.append([InlineKeyboardButton(text=_format_btn_label(s, uzs_1k), callback_data=f"srv:{sid}")])
+        lbl = _format_btn_label(s, uzs_1k)
+        lbl_key = lbl.rsplit(" - ", 1)[0]
+        if lbl_key in seen_labels:
+            continue
+        seen_labels.add(lbl_key)
+        rows.append([InlineKeyboardButton(text=lbl, callback_data=f"srv:{sid}")])
     rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
 
     await callback.message.edit_text(
