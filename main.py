@@ -424,9 +424,11 @@ async def cb_subcat(callback: types.CallbackQuery):
     refill_list = services_catalog.CURATED_SERVICES.get((plat, sub, "refill"), [])
     cheap_list = services_catalog.CURATED_SERVICES.get((plat, sub, "cheap"), [])
     import re as _re
+    max_items = 20 if (plat == "Telegram" and sub == "layk") else 10
     combined = []
     seen_ids = set()
-    for s in cheap_list[:1]:
+    cheap_limit = len(cheap_list) if (plat == "Telegram" and sub == "layk") else 1
+    for s in cheap_list[:cheap_limit]:
         item = dict(s)
         item["_tag"] = "🔥 Garantsiz"
         combined.append(item)
@@ -440,11 +442,11 @@ async def cb_subcat(callback: types.CallbackQuery):
         item = dict(s)
         item["_tag"] = "✅ Garant"
         combined.append(item)
-        if len(combined) >= 10:
+        if len(combined) >= max_items:
             break
 
-    if len(combined) < 10:
-        for s in cheap_list[1:]:
+    if len(combined) < max_items:
+        for s in cheap_list[cheap_limit:]:
             sid = str(s.get("service"))
             if sid in seen_ids:
                 continue
@@ -452,7 +454,7 @@ async def cb_subcat(callback: types.CallbackQuery):
             item = dict(s)
             item["_tag"] = "🔥 Garantsiz"
             combined.append(item)
-            if len(combined) >= 10:
+            if len(combined) >= max_items:
                 break
 
     combined.sort(key=lambda x: float(x.get("rate", 999)))
@@ -489,6 +491,19 @@ async def cb_subcat(callback: types.CallbackQuery):
     def _format_btn_label(s_item: dict, uzs_1k: int) -> str:
         raw_n = str(s_item.get("name", ""))
         low = raw_n.lower()
+
+        if plat == "Telegram" and sub == "layk":
+            if "ijobiy" in low or "positive" in low:
+                return f"Ijobiy Reaksiya (❤️🥰👏👍🤩) - {fmt_uzs(uzs_1k)} so'm"
+            if "salbiy" in low or "negative" in low:
+                return f"Salbiy Reaksiya (🤮😡😢👎) - {fmt_uzs(uzs_1k)} so'm"
+            if "aralash" in low or "mix" in low:
+                return f"Aralash Reaksiya (🎭) - {fmt_uzs(uzs_1k)} so'm"
+            m_em = _re.findall(r"[👍👎❤️🔥🥰👏🤩😡😢🤮💩🙏👌🕊🤡🥱🥴😍🐳💔🤣😭🎉⚡]", raw_n)
+            if m_em:
+                em_str = "".join(dict.fromkeys(m_em))
+                return f"Reaksiya ({em_str}) - {fmt_uzs(uzs_1k)} so'm"
+
         is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
         # Kafolat muddatini ajratib olish
         import re as _re
@@ -601,6 +616,19 @@ async def cb_tier(callback: types.CallbackQuery):
     def _format_btn_label(s_item: dict, uzs_1k: int) -> str:
         raw_n = str(s_item.get("name", ""))
         low = raw_n.lower()
+
+        if plat == "Telegram" and sub == "layk":
+            if "ijobiy" in low or "positive" in low:
+                return f"Ijobiy Reaksiya (❤️🥰👏👍🤩) - {fmt_uzs(uzs_1k)} so'm"
+            if "salbiy" in low or "negative" in low:
+                return f"Salbiy Reaksiya (🤮😡😢👎) - {fmt_uzs(uzs_1k)} so'm"
+            if "aralash" in low or "mix" in low:
+                return f"Aralash Reaksiya (🎭) - {fmt_uzs(uzs_1k)} so'm"
+            m_em = _re.findall(r"[👍👎❤️🔥🥰👏🤩😡😢🤮💩🙏👌🕊🤡🥱🥴😍🐳💔🤣😭🎉⚡]", raw_n)
+            if m_em:
+                em_str = "".join(dict.fromkeys(m_em))
+                return f"Reaksiya ({em_str}) - {fmt_uzs(uzs_1k)} so'm"
+
         is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
         # Kafolat muddatini ajratib olish
         import re as _re
