@@ -959,7 +959,7 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
     )
     await message.answer(
         "☎️ <b>Admin bilan bog'lanish</b>\n\n"
-        "Savol, taklif yoki to'lov/buyurtma bo'yicha muammo bo'lsa, quyidagi tugma orqali adminga yozishingiz mumkin:",
+        "Savol, taklif yoki to'lov/buyurtma bo'yicha muammo bo'lsa, adminga yozing: @wenzone72",
         reply_markup=ikb,
         parse_mode="HTML",
     )
