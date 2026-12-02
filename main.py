@@ -135,6 +135,39 @@ def fmt_uzs(amount: int) -> str:
 
 
 @dp.message(CommandStart())
+SPONSOR_CHANNEL = "@my_shaxsiyolam"
+SPONSOR_URL = "https://t.me/my_shaxsiyolam"
+
+
+async def _check_sub(user_id: int) -> bool:
+    try:
+        member = await bot.get_chat_member(SPONSOR_CHANNEL, user_id)
+        return member.status in ("member", "administrator", "creator")
+    except Exception:
+        return True
+
+
+def sub_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="📢 Kanalga obuna bo'lish", url=SPONSOR_URL)],
+            [InlineKeyboardButton(text="✅ Obunani tekshirish", callback_data="check_sub")],
+        ]
+    )
+
+
+@dp.callback_query(F.data == "check_sub")
+async def cb_check_sub(callback: types.CallbackQuery):
+    if await _check_sub(callback.from_user.id):
+        await callback.message.delete()
+        await callback.message.answer(
+            "✅ Obuna tasdiqlandi! Endi botdan bemalol foydalanishingiz mumkin.",
+            reply_markup=main_kb(),
+        )
+    else:
+        await callback.answer("❌ Siz hali kanalga obuna bo'lmadingiz!", show_alert=True)
+
+
 async def cmd_start(message: types.Message, command: CommandObject, state: FSMContext):
     await state.clear()
     u = await db.get_or_create_user(
@@ -153,6 +186,13 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
                     )
                 except Exception:
                     pass
+    if not await _check_sub(message.from_user.id):
+        await message.answer(
+            "📢 <b>Botdan foydalanish uchun avval kanalimizga obuna bo'ling:</b>",
+            reply_markup=sub_kb(),
+            parse_mode="HTML",
+        )
+        return
     await message.answer(
         f"👋 Salom, <b>{message.from_user.full_name}</b>!\n\n"
         f"🚀 <b>@{config.BOT_USERNAME}</b> — Telegram, Instagram, TikTok va YouTube uchun tezkor SMM xizmatlari boti.\n\n"
@@ -346,6 +386,13 @@ async def cb_admin_reject_pay(callback: types.CallbackQuery):
 @dp.message(F.text == "🛒 Buyurtma berish")
 async def btn_order(message: types.Message, state: FSMContext):
     await state.clear()
+    if not await _check_sub(message.from_user.id):
+        await message.answer(
+            "📢 <b>Botdan foydalanish uchun avval kanalimizga obuna bo'ling:</b>",
+            reply_markup=sub_kb(),
+            parse_mode="HTML",
+        )
+        return
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
