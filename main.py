@@ -609,11 +609,18 @@ async def cb_subcat(callback: types.CallbackQuery):
         rows.append([InlineKeyboardButton(text=lbl, callback_data=f"srv:{sid}")])
     rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
 
-    await callback.message.edit_text(
-        f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-        parse_mode="HTML",
-    )
+    try:
+        await callback.message.edit_text(
+            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+            parse_mode="HTML",
+        )
+    except Exception:
+        await callback.message.answer(
+            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+            parse_mode="HTML",
+        )
 
 
 @dp.callback_query(F.data.startswith("tier:"))
@@ -736,11 +743,18 @@ async def cb_tier(callback: types.CallbackQuery):
         rows.append([InlineKeyboardButton(text=lbl, callback_data=f"srv:{sid}")])
     rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
 
-    await callback.message.edit_text(
-        f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-        parse_mode="HTML",
-    )
+    try:
+        await callback.message.edit_text(
+            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+            parse_mode="HTML",
+        )
+    except Exception:
+        await callback.message.answer(
+            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+            parse_mode="HTML",
+        )
 
 
 @dp.callback_query(F.data.startswith("srv:"))
