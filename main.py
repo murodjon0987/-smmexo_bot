@@ -59,6 +59,7 @@ def main_kb() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="📦 Buyurtmalarim")],
             [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="👥 Do'st taklif qilish")],
             [KeyboardButton(text="👤 Profilim"), KeyboardButton(text="📖 Qo'llanma")],
+            [KeyboardButton(text="☎️ Admin")],
         ],
         resize_keyboard=True,
     )
@@ -944,6 +945,22 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "4️⃣ <b>Buyurtma bekor bo'lsa nima bo'ladi?</b>\n"
         "Pul avtomatik tarzda balansingizga qaytariladi!",
         reply_markup=main_kb(),
+        parse_mode="HTML",
+    )
+
+
+@dp.message(F.text == "☎️ Admin")
+async def btn_admin_contact(message: types.Message, state: FSMContext):
+    await state.clear()
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="✍️ Adminga yozish", url="https://t.me/wenzone72")]
+        ]
+    )
+    await message.answer(
+        "☎️ <b>Admin bilan bog'lanish</b>\n\n"
+        "Savol, taklif yoki to'lov/buyurtma bo'yicha muammo bo'lsa, quyidagi tugma orqali adminga yozishingiz mumkin:",
+        reply_markup=ikb,
         parse_mode="HTML",
     )
 
