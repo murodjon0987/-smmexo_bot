@@ -361,17 +361,36 @@ async def btn_order(message: types.Message, state: FSMContext):
     await message.answer("🌐 <b>Ijtimoiy tarmoqni tanlang:</b>", reply_markup=ikb, parse_mode="HTML")
 
 
+@dp.callback_query(F.data == "back_to_plats")
+async def cb_back_to_plats(callback: types.CallbackQuery):
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="📱 Telegram", callback_data="plat:Telegram"),
+                InlineKeyboardButton(text="📸 Instagram", callback_data="plat:Instagram"),
+            ],
+            [
+                InlineKeyboardButton(text="🎵 TikTok", callback_data="plat:TikTok"),
+                InlineKeyboardButton(text="▶️ YouTube", callback_data="plat:YouTube"),
+            ],
+        ]
+    )
+    await callback.message.edit_text("🌐 <b>Ijtimoiy tarmoqni tanlang:</b>", reply_markup=ikb, parse_mode="HTML")
+    await callback.answer()
+
+
 @dp.callback_query(F.data.startswith("plat:"))
 async def cb_platform(callback: types.CallbackQuery):
     plat = callback.data.split(":", 1)[1]
+    layk_label = "❤️ Reaksiya" if plat == "Telegram" else "❤️ Layk"
     rows = [
         [
             InlineKeyboardButton(text="👥 Obunachi", callback_data=f"sub:{plat}:obuna"),
             InlineKeyboardButton(text="👁 Ko'rish (Prasmotr)", callback_data=f"sub:{plat}:korish"),
         ],
         [
-            InlineKeyboardButton(text="❤️ Layk / Reaksiya", callback_data=f"sub:{plat}:layk"),
-            InlineKeyboardButton(text="💬 Izoh / Ulashish", callback_data=f"sub:{plat}:izoh"),
+            InlineKeyboardButton(text=layk_label, callback_data=f"sub:{plat}:layk"),
+            InlineKeyboardButton(text="💬 Izoh", callback_data=f"sub:{plat}:izoh"),
         ],
     ]
     extra_btns = []
@@ -380,7 +399,7 @@ async def cb_platform(callback: types.CallbackQuery):
     if (plat, "avto", "cheap") in services_catalog.CURATED_SERVICES:
         extra_btns.append(InlineKeyboardButton(text="👀 Avto ko'rishlar", callback_data=f"sub:{plat}:avto"))
     if (plat, "saqlash", "cheap") in services_catalog.CURATED_SERVICES:
-        extra_btns.append(InlineKeyboardButton(text="💾 Saqlash / Ulashish", callback_data=f"sub:{plat}:saqlash"))
+        extra_btns.append(InlineKeyboardButton(text="💾 Saqlash", callback_data=f"sub:{plat}:saqlash"))
     if (plat, "ovoz", "cheap") in services_catalog.CURATED_SERVICES:
         extra_btns.append(InlineKeyboardButton(text="📊 Ovoz berish", callback_data=f"sub:{plat}:ovoz"))
     if (plat, "watchtime", "cheap") in services_catalog.CURATED_SERVICES:
@@ -389,6 +408,7 @@ async def cb_platform(callback: types.CallbackQuery):
         extra_btns.append(InlineKeyboardButton(text="📺 Jonli efir (Live)", callback_data=f"sub:{plat}:live"))
     for i in range(0, len(extra_btns), 2):
         rows.append(extra_btns[i : i + 2])
+    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data="back_to_plats")])
 
     await callback.message.edit_text(
         f"🌐 <b>{plat}</b>\n\nQaysi xizmat turi kerak?",
@@ -405,9 +425,9 @@ async def cb_subcat(callback: types.CallbackQuery):
     cheap_list = services_catalog.CURATED_SERVICES.get((plat, sub, "cheap"), [])
     import re as _re
     combined = []
-    for s in cheap_list[:2]:
+    for s in cheap_list[:1]:
         item = dict(s)
-        item["_tag"] = "⚡ Garantsiz"
+        item["_tag"] = "🔥 Garantsiz"
         combined.append(item)
 
     seen_garants = set()
@@ -469,16 +489,16 @@ async def cb_subcat(callback: types.CallbackQuery):
         elif is_refill:
             garant_str = "♻️Garant"
         else:
-            garant_str = "⚡Arzon"
+            garant_str = "🔥Arzon"
 
         sub_names = {
             "obuna": "Obunachi",
             "korish": "Ko'rishlar",
-            "layk": "Layk/Reaksiya",
-            "izoh": "Izoh/Ulashish",
+            "layk": "Reaksiya" if plat == "Telegram" else "Layk",
+            "izoh": "Izoh",
             "hikoya": "Hikoya ko'rish",
             "avto": "Avto ko'rish",
-            "saqlash": "Saqlash/Ulashish",
+            "saqlash": "Saqlash",
             "ovoz": "Ovoz berish",
             "watchtime": "Watchtime",
             "live": "Jonli efir",
@@ -493,7 +513,7 @@ async def cb_subcat(callback: types.CallbackQuery):
         elif is_refill:
             base = f"🔑{base}"
         else:
-            base = f"⚡{base}"
+            base = f"🔥{base}"
 
         return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
 
@@ -575,16 +595,16 @@ async def cb_tier(callback: types.CallbackQuery):
         elif is_refill:
             garant_str = "♻️Garant"
         else:
-            garant_str = "⚡Arzon"
+            garant_str = "🔥Arzon"
 
         sub_names = {
             "obuna": "Obunachi",
             "korish": "Ko'rishlar",
-            "layk": "Layk/Reaksiya",
-            "izoh": "Izoh/Ulashish",
+            "layk": "Reaksiya" if plat == "Telegram" else "Layk",
+            "izoh": "Izoh",
             "hikoya": "Hikoya ko'rish",
             "avto": "Avto ko'rish",
-            "saqlash": "Saqlash/Ulashish",
+            "saqlash": "Saqlash",
             "ovoz": "Ovoz berish",
             "watchtime": "Watchtime",
             "live": "Jonli efir",
@@ -599,7 +619,7 @@ async def cb_tier(callback: types.CallbackQuery):
         elif is_refill:
             base = f"🔑{base}"
         else:
-            base = f"⚡{base}"
+            base = f"🔥{base}"
 
         return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
 
