@@ -399,16 +399,52 @@ async def cb_subcat(callback: types.CallbackQuery):
         await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi.")
         return
 
+    def _format_btn_label(s_item: dict, uzs_1k: int) -> str:
+        raw_n = str(s_item.get("name", ""))
+        low = raw_n.lower()
+        is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
+        # Kafolat muddatini ajratib olish
+        import re as _re
+        m_days = _re.search(r"(\d+)\s*(?:kun|d\b|days?)", low)
+        if "umrbod" in low or "lifetime" in low:
+            garant_str = "♻️Umrbod"
+        elif m_days:
+            garant_str = f"♻️{m_days.group(1)} Kun"
+        elif is_refill:
+            garant_str = "♻️Garant"
+        else:
+            garant_str = "⚡Arzon"
+
+        sub_names = {
+            "obuna": "Obunachi",
+            "korish": "Ko'rishlar",
+            "layk": "Layk/Reaksiya",
+            "izoh": "Izoh/Ulashish",
+        }
+        base = sub_names.get(sub, "Xizmat")
+        if "premium" in low:
+            base = "🌟Premium"
+        elif "hq" in low:
+            base = f"💎HQ {base}"
+        elif "jonli" in low or "real" in low:
+            base = f"🔥Jonli {base}"
+        elif is_refill:
+            base = f"🔑{base}"
+        else:
+            base = f"⚡{base}"
+
+        return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
+
     rows = []
     for s in top:
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        tag = s.get("_tag", "✅ Garant" if "kafolat" in str(s.get("name", "")).lower() else "⚡ Garantsiz")
-        rows.append([InlineKeyboardButton(text=f"{tag} — {fmt_uzs(uzs_1k)} so'm/1k", callback_data=f"srv:{sid}")])
+        rows.append([InlineKeyboardButton(text=_format_btn_label(s, uzs_1k), callback_data=f"srv:{sid}")])
+    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
 
     await callback.message.edit_text(
-        f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:",
+        f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         parse_mode="HTML",
     )
@@ -463,16 +499,52 @@ async def cb_tier(callback: types.CallbackQuery):
             await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi. Boshqa turini tanlab ko'ring.")
             return
 
+    def _format_btn_label(s_item: dict, uzs_1k: int) -> str:
+        raw_n = str(s_item.get("name", ""))
+        low = raw_n.lower()
+        is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
+        # Kafolat muddatini ajratib olish
+        import re as _re
+        m_days = _re.search(r"(\d+)\s*(?:kun|d\b|days?)", low)
+        if "umrbod" in low or "lifetime" in low:
+            garant_str = "♻️Umrbod"
+        elif m_days:
+            garant_str = f"♻️{m_days.group(1)} Kun"
+        elif is_refill:
+            garant_str = "♻️Garant"
+        else:
+            garant_str = "⚡Arzon"
+
+        sub_names = {
+            "obuna": "Obunachi",
+            "korish": "Ko'rishlar",
+            "layk": "Layk/Reaksiya",
+            "izoh": "Izoh/Ulashish",
+        }
+        base = sub_names.get(sub, "Xizmat")
+        if "premium" in low:
+            base = "🌟Premium"
+        elif "hq" in low:
+            base = f"💎HQ {base}"
+        elif "jonli" in low or "real" in low:
+            base = f"🔥Jonli {base}"
+        elif is_refill:
+            base = f"🔑{base}"
+        else:
+            base = f"⚡{base}"
+
+        return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
+
     rows = []
     for s in top:
         sid = s["service"]
         rate = float(s.get("rate", 0))
         uzs_1k = calc_uzs_price(rate, 1000)
-        tag = s.get("_tag", "✅ Garant" if "kafolat" in str(s.get("name", "")).lower() else "⚡ Garantsiz")
-        rows.append([InlineKeyboardButton(text=f"{tag} — {fmt_uzs(uzs_1k)} so'm/1k", callback_data=f"srv:{sid}")])
+        rows.append([InlineKeyboardButton(text=_format_btn_label(s, uzs_1k), callback_data=f"srv:{sid}")])
+    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
 
     await callback.message.edit_text(
-        f"🌐 <b>{plat}</b> — kerakli xizmatni tanlang:",
+        f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         parse_mode="HTML",
     )
