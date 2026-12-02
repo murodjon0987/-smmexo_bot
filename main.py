@@ -5,7 +5,7 @@ import os
 import time
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, types
-from aiogram.filters import Command, CommandStart
+from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -57,7 +57,8 @@ def main_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="📦 Buyurtmalarim")],
-            [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="👤 Profilim")],
+            [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="👥 Do'st taklif qilish")],
+            [KeyboardButton(text="👤 Profilim")],
         ],
         resize_keyboard=True,
     )
@@ -134,11 +135,24 @@ def fmt_uzs(amount: int) -> str:
 
 
 @dp.message(CommandStart())
-async def cmd_start(message: types.Message, state: FSMContext):
+async def cmd_start(message: types.Message, command: CommandObject, state: FSMContext):
     await state.clear()
     u = await db.get_or_create_user(
         message.from_user.id, message.from_user.username, message.from_user.full_name
     )
+    if command.args and command.args.startswith("ref_"):
+        ref_str = command.args.replace("ref_", "", 1).strip()
+        if ref_str.isdigit():
+            ref_id = int(ref_str)
+            if await db.register_referral(message.from_user.id, ref_id, bonus_uzs=500):
+                try:
+                    await bot.send_message(
+                        ref_id,
+                        "🎁 <b>Yangi referal!</b> Do'stingiz botga qo'shildi va sizga <b>+500 so'm</b> bonus berildi!",
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    pass
     await message.answer(
         f"👋 Salom, <b>{message.from_user.full_name}</b>!\n\n"
         f"🚀 <b>@{config.BOT_USERNAME}</b> — Telegram, Instagram, TikTok va YouTube uchun tezkor SMM xizmatlari boti.\n\n"
@@ -154,6 +168,22 @@ async def cmd_start(message: types.Message, state: FSMContext):
 async def cmd_back(message: types.Message, state: FSMContext):
     await state.clear()
     await message.answer("Bosh menyu 👇", reply_markup=main_kb())
+
+
+@dp.message(F.text == "👥 Do'st taklif qilish")
+async def btn_referral(message: types.Message, state: FSMContext):
+    await state.clear()
+    uid = message.from_user.id
+    cnt = await db.get_referral_count(uid)
+    ref_link = f"https://t.me/{config.BOT_USERNAME}?start=ref_{uid}"
+    await message.answer(
+        "👥 <b>Do'stlarni taklif qiling va pul ishlang!</b>\n\n"
+        "Har bir taklif qilgan do'stingiz uchun balansingizga <b>+500 so'm</b> bonus tushadi!\n\n"
+        f"🔗 <b>Sizning taklif havolangiz:</b>\n<code>{ref_link}</code>\n\n"
+        f"📊 <b>Taklif qilgan do'stlaringiz:</b> <b>{cnt} kishi</b>",
+        reply_markup=main_kb(),
+        parse_mode="HTML",
+    )
 
 
 @dp.message(F.text == "👤 Profilim")
@@ -353,6 +383,10 @@ async def cb_platform(callback: types.CallbackQuery):
         extra_btns.append(InlineKeyboardButton(text="💾 Saqlash / Ulashish", callback_data=f"sub:{plat}:saqlash"))
     if (plat, "ovoz", "cheap") in services_catalog.CURATED_SERVICES:
         extra_btns.append(InlineKeyboardButton(text="📊 Ovoz berish", callback_data=f"sub:{plat}:ovoz"))
+    if (plat, "watchtime", "cheap") in services_catalog.CURATED_SERVICES:
+        extra_btns.append(InlineKeyboardButton(text="⏳ Watchtime (4000 soat)", callback_data=f"sub:{plat}:watchtime"))
+    if (plat, "live", "cheap") in services_catalog.CURATED_SERVICES:
+        extra_btns.append(InlineKeyboardButton(text="📺 Jonli efir (Live)", callback_data=f"sub:{plat}:live"))
     for i in range(0, len(extra_btns), 2):
         rows.append(extra_btns[i : i + 2])
 
@@ -442,6 +476,12 @@ async def cb_subcat(callback: types.CallbackQuery):
             "korish": "Ko'rishlar",
             "layk": "Layk/Reaksiya",
             "izoh": "Izoh/Ulashish",
+            "hikoya": "Hikoya ko'rish",
+            "avto": "Avto ko'rish",
+            "saqlash": "Saqlash/Ulashish",
+            "ovoz": "Ovoz berish",
+            "watchtime": "Watchtime",
+            "live": "Jonli efir",
         }
         base = sub_names.get(sub, "Xizmat")
         if "premium" in low:
@@ -542,6 +582,12 @@ async def cb_tier(callback: types.CallbackQuery):
             "korish": "Ko'rishlar",
             "layk": "Layk/Reaksiya",
             "izoh": "Izoh/Ulashish",
+            "hikoya": "Hikoya ko'rish",
+            "avto": "Avto ko'rish",
+            "saqlash": "Saqlash/Ulashish",
+            "ovoz": "Ovoz berish",
+            "watchtime": "Watchtime",
+            "live": "Jonli efir",
         }
         base = sub_names.get(sub, "Xizmat")
         if "premium" in low:

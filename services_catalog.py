@@ -331,6 +331,30 @@ CURATED_SERVICES = {
         {'service': 10257, 'name': 'TikTok Saves [Max: 1M] [Refill: No] [Start Ti', 'rate': 0.0625, 'min': 10, 'max': 100000},
         {'service': 8047, 'name': 'TikTok Saves [Max: 10M] [Refill: 30D] [Start ', 'rate': 0.0625, 'min': 10, 'max': 100000},
     ],
+    ('YouTube', 'watchtime', 'cheap'): [
+        {'service': 3389, 'name': 'Youtube Watch Time [60+ Mins Video] [Speed: 2', 'rate': 16.25, 'min': 100, 'max': 100000},
+        {'service': 8067, 'name': 'Youtube Watch Time [30+ Mins Video] [Speed: U', 'rate': 16.9, 'min': 100, 'max': 100000},
+        {'service': 4154, 'name': 'Youtube Watchtime [25 Mins+] [Refill: 30D] [M', 'rate': 20.4913, 'min': 100, 'max': 100000},
+        {'service': 8068, 'name': 'Youtube Watch Time [30+ Mins Video] [1000hr] ', 'rate': 22.5, 'min': 100, 'max': 100000},
+        {'service': 5782, 'name': 'Youtube Watchtime [60+ Minutes] [Refill: No] ', 'rate': 23.625, 'min': 100, 'max': 100000},
+        {'service': 10256, 'name': 'Youtube Watch Time [1 Views = 1 Hr] [Max: 10K', 'rate': 24.375, 'min': 100, 'max': 100000},
+    ],
+    ('TikTok', 'live', 'cheap'): [
+        {'service': 8063, 'name': 'Tiktok Live Likes [Max: 100K] [Start Time: In', 'rate': 0.0138, 'min': 100, 'max': 100000},
+        {'service': 5673, 'name': 'Tiktok Live Likes [Max: 500K] [Start Time: 0 ', 'rate': 0.0165, 'min': 100, 'max': 100000},
+        {'service': 9413, 'name': 'TikTok Live Likes [Refill: No] [Max: 10M] [St', 'rate': 0.0188, 'min': 100, 'max': 100000},
+        {'service': 5685, 'name': 'Tiktok Live Likes [Max: 1M] [Start Time: 0 - ', 'rate': 0.0188, 'min': 100, 'max': 100000},
+        {'service': 10259, 'name': 'TikTok Live Likes [Refill: No] [Max: 1M] [Sta', 'rate': 0.0625, 'min': 100, 'max': 100000},
+        {'service': 7739, 'name': 'Tiktok Live Shares [Max: 50K] [Start Time: In', 'rate': 0.228, 'min': 100, 'max': 100000},
+    ],
+    ('Instagram', 'live', 'cheap'): [
+        {'service': 169, 'name': 'Instagram Live Video Likes [Refill: No] [Max:', 'rate': 0.2, 'min': 100, 'max': 100000},
+        {'service': 116, 'name': 'Instagram Live Video Likes [Refill: No] [Max:', 'rate': 0.2, 'min': 100, 'max': 100000},
+        {'service': 659, 'name': 'Instagram Live Video Comments [RANDOM] [FEMAL', 'rate': 5.0, 'min': 100, 'max': 100000},
+        {'service': 170, 'name': 'Instagram Live Video Comments [RANDOM] [Refil', 'rate': 5.5, 'min': 100, 'max': 100000},
+        {'service': 171, 'name': 'Instagram Live Video Comments [RANDOM] [Refil', 'rate': 6.0, 'min': 100, 'max': 100000},
+        {'service': 658, 'name': 'Instagram Live Video Comments [RANDOM] [MALE]', 'rate': 9.0, 'min': 100, 'max': 100000},
+    ],
 }
 
 def find_curated_service(service_id: int) -> dict | None:

@@ -12,9 +12,14 @@ async def init_db():
                 username TEXT,
                 full_name TEXT,
                 uzs_balance INTEGER DEFAULT 0,
+                referred_by INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        try:
+            await db.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER")
+        except Exception:
+            pass
         await db.execute("""
             CREATE TABLE IF NOT EXISTS orders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -179,3 +184,28 @@ async def get_admin_stats() -> dict:
         "uzs_spent": ord_row[1],
         "uzs_topups": topup_sum,
     }
+
+
+async def register_referral(user_id: int, referrer_id: int, bonus_uzs: int = 500) -> bool:
+    """Yangi foydalanuvchi referal havola orqali kirganda taklif qiluvchiga +500 so'm beradi."""
+    if not referrer_id or user_id == referrer_id:
+        return False
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT referred_by FROM users WHERE user_id = ?", (user_id,)) as cur:
+            row = await cur.fetchone()
+        if not row or row[0] is not None:
+            return False
+        async with db.execute("SELECT 1 FROM users WHERE user_id = ?", (referrer_id,)) as c2:
+            if not await c2.fetchone():
+                return False
+        await db.execute("UPDATE users SET referred_by = ? WHERE user_id = ?", (referrer_id, user_id))
+        await db.execute("UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?", (bonus_uzs, referrer_id))
+        await db.commit()
+        return True
+
+
+async def get_referral_count(user_id: int) -> int:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT COUNT(*) FROM users WHERE referred_by = ?", (user_id,)) as cur:
+            row = await cur.fetchone()
+    return row[0] if row else 0
