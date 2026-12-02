@@ -35,3 +35,10 @@ async def get_order_status(order_id: int) -> dict:
         "action": "status",
         "order": order_id,
     })
+
+
+async def refill_order(order_id: int) -> dict:
+    return await _post({
+        "action": "refill",
+        "order": order_id,
+    })

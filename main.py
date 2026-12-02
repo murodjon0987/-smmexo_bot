@@ -828,7 +828,7 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
             uzs_needed,
         )
         await state.clear()
-        asyncio.create_task(_watch_order_completion(jap_order_id, user_id, data["service_name"], qty))
+        asyncio.create_task(_watch_order_completion(jap_order_id, user_id, data["service_name"], qty, uzs_needed))
         await callback.message.edit_text(
             f"✅ <b>Buyurtma qabul qilindi!</b>\n\n"
             f"🆔 Buyurtma ID: <code>{jap_order_id}</code>\n"
@@ -852,11 +852,33 @@ async def btn_my_orders(message: types.Message, state: FSMContext):
         await message.answer("📦 Sizda hali buyurtmalar yo'q.", reply_markup=main_kb())
         return
     lines = ["📦 <b>Oxirgi buyurtmalaringiz:</b>\n"]
+    refill_btns = []
     for o in orders:
         lines.append(
             f"• <code>#{o['jap_order_id']}</code> | {o['service_name'][:26]} | {o['quantity']} ta | {fmt_uzs(o['uzs_paid'])} so'm | {o['status']}"
         )
-    await message.answer("\n".join(lines), reply_markup=main_kb(), parse_mode="HTML")
+        refill_btns.append(
+            InlineKeyboardButton(text=f"♻️ Refill #{o['jap_order_id']}", callback_data=f"refill:{o['jap_order_id']}")
+        )
+    ikb_rows = [refill_btns[i : i + 2] for i in range(0, len(refill_btns), 2)]
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=ikb_rows) if ikb_rows else main_kb(),
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data.startswith("refill:"))
+async def cb_refill_order(callback: types.CallbackQuery):
+    jap_order_id = int(callback.data.split(":", 1)[1])
+    try:
+        res = await jap_api.refill_order(jap_order_id)
+        if isinstance(res, dict) and res.get("error"):
+            await callback.answer("⚠️ Bu buyurtma uchun Refill mavjud emas yoki muddati tugagan.", show_alert=True)
+        else:
+            await callback.answer("♻️ Qayta tiklash (Refill) so'rovi yuborildi!", show_alert=True)
+    except Exception:
+        await callback.answer("⚠️ Refill so'rovida xatolik yuz berdi.", show_alert=True)
 
 
 @dp.message(Command("admin"))
@@ -881,8 +903,8 @@ async def cmd_admin(message: types.Message):
     )
 
 
-async def _watch_order_completion(jap_order_id: int, user_id: int, service_name: str, qty: int):
-    """Buyurtma JAP da tugaguncha kuzatib boradi va tugagach foydalanuvchiga xabar beradi."""
+async def _watch_order_completion(jap_order_id: int, user_id: int, service_name: str, qty: int, uzs_paid: int = 0):
+    """Buyurtma JAP da tugaguncha kuzatib boradi, tugagach xabar beradi, bekor bo'lsa pulni qaytaradi."""
     for _ in range(360):  # max 6 soat (har 60 soniyada)
         await asyncio.sleep(60)
         try:
@@ -901,6 +923,17 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                 )
                 return
             if status in ("canceled", "refunded"):
+                if uzs_paid > 0:
+                    await db.add_balance(user_id, uzs_paid)
+                    await bot.send_message(
+                        user_id,
+                        f"♻️ <b>Buyurtma bekor qilindi!</b>\n\n"
+                        f"🆔 Buyurtma: <code>#{jap_order_id}</code>\n"
+                        f"📌 Xizmat: {service_name}\n"
+                        f"💰 <b>{fmt_uzs(uzs_paid)} so'm</b> balansingizga avtomatik qaytarildi.",
+                        reply_markup=main_kb(),
+                        parse_mode="HTML",
+                    )
                 return
         except Exception:
             pass
