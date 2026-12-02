@@ -209,3 +209,10 @@ async def get_referral_count(user_id: int) -> int:
         async with db.execute("SELECT COUNT(*) FROM users WHERE referred_by = ?", (user_id,)) as cur:
             row = await cur.fetchone()
     return row[0] if row else 0
+
+
+async def get_all_user_ids() -> list[int]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT user_id FROM users") as cur:
+            rows = await cur.fetchall()
+    return [r[0] for r in rows]

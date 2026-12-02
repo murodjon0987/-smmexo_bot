@@ -898,7 +898,54 @@ async def cmd_admin(message: types.Message):
         f"📦 Jami buyurtmalar: <b>{st['orders']}</b>\n"
         f"💰 Tasdiqlangan to'lovlar: <b>{fmt_uzs(st['uzs_topups'])} so'm</b>\n"
         f"🛒 Buyurtmalar summasi: <b>{fmt_uzs(st['uzs_spent'])} so'm</b>\n"
-        f"💵 JAP Panel balansi: <b>{jap_bal}</b>",
+        f"💵 JAP Panel balansi: <b>{jap_bal}</b>\n\n"
+        "📢 Barchaga xabar yuborish: /rassilka",
+        parse_mode="HTML",
+    )
+
+
+class AdminBroadcast(StatesGroup):
+    waiting_message = State()
+
+
+@dp.message(Command("rassilka"))
+async def cmd_rassilka(message: types.Message, state: FSMContext):
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    await state.set_state(AdminBroadcast.waiting_message)
+    await message.answer(
+        "📢 <b>Rassilka</b>\n\n"
+        "Barcha foydalanuvchilarga yuboriladigan xabarni (matn, rasm, video) yuboring.\n"
+        "Bekor qilish uchun /cancel yozing.",
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("cancel"))
+async def cmd_cancel(message: types.Message, state: FSMContext):
+    await state.clear()
+    await message.answer("❌ Bekor qilindi.", reply_markup=main_kb())
+
+
+@dp.message(AdminBroadcast.waiting_message)
+async def process_rassilka(message: types.Message, state: FSMContext):
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    await state.clear()
+    user_ids = await db.get_all_user_ids()
+    sent, failed = 0, 0
+    status_msg = await message.answer(f"⏳ Yuborilmoqda... (Jami: {len(user_ids)} ta)")
+    for uid in user_ids:
+        try:
+            await message.copy_to(uid)
+            sent += 1
+        except Exception:
+            failed += 1
+        await asyncio.sleep(0.05)
+    await status_msg.edit_text(
+        f"✅ <b>Rassilka yakunlandi!</b>\n\n"
+        f"📤 Yetib bordi: <b>{sent} ta</b>\n"
+        f"🚫 Bloklagan / xato: <b>{failed} ta</b>",
         parse_mode="HTML",
     )
 
