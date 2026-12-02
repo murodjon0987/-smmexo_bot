@@ -359,15 +359,27 @@ async def cb_subcat(callback: types.CallbackQuery):
     _, plat, sub = callback.data.split(":", 2)
     refill_list = services_catalog.CURATED_SERVICES.get((plat, sub, "refill"), [])
     cheap_list = services_catalog.CURATED_SERVICES.get((plat, sub, "cheap"), [])
+    import re as _re
     combined = []
-    for s in cheap_list[:3]:
+    for s in cheap_list[:2]:
         item = dict(s)
         item["_tag"] = "⚡ Garantsiz"
         combined.append(item)
-    for s in refill_list[:7]:
+
+    seen_garants = set()
+    for s in refill_list:
+        low = str(s.get("name", "")).lower()
+        m_d = _re.search(r"(\d+)\s*(?:kun|d\b|days?)", low)
+        g_key = "umrbod" if ("umrbod" in low or "lifetime" in low) else (m_d.group(1) if m_d else "garant")
+        if g_key in seen_garants:
+            continue
+        seen_garants.add(g_key)
         item = dict(s)
         item["_tag"] = "✅ Garant"
         combined.append(item)
+        if len(combined) >= 10:
+            break
+
     combined.sort(key=lambda x: float(x.get("rate", 999)))
     top = combined
 
