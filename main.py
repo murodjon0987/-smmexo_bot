@@ -428,9 +428,11 @@ async def cb_subcat(callback: types.CallbackQuery):
     combined = []
     seen_ids = set()
     cheap_limit = len(cheap_list) if (plat == "Telegram" and sub == "layk") else 1
-    for s in cheap_list[:cheap_limit]:
+    for idx, s in enumerate(cheap_list[:cheap_limit]):
         item = dict(s)
         item["_tag"] = "🔥 Garantsiz"
+        if idx == 0:
+            item["_is_cheapest"] = True
         combined.append(item)
         seen_ids.add(str(s.get("service")))
 
@@ -514,8 +516,10 @@ async def cb_subcat(callback: types.CallbackQuery):
             garant_str = f"♻️{m_days.group(1)} Kun"
         elif is_refill:
             garant_str = "♻️Garant"
-        else:
+        elif s_item.get("_is_cheapest"):
             garant_str = "🔥Arzon"
+        else:
+            garant_str = "⚡Kafolatsiz"
 
         sub_names = {
             "obuna": "Obunachi",
@@ -639,8 +643,10 @@ async def cb_tier(callback: types.CallbackQuery):
             garant_str = f"♻️{m_days.group(1)} Kun"
         elif is_refill:
             garant_str = "♻️Garant"
-        else:
+        elif s_item.get("_is_cheapest"):
             garant_str = "🔥Arzon"
+        else:
+            garant_str = "⚡Kafolatsiz"
 
         sub_names = {
             "obuna": "Obunachi",
