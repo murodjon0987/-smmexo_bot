@@ -288,6 +288,49 @@ CURATED_SERVICES = {
         {'service': 7412, 'name': 'Telegram Random Izoh [Arabic] [Kafol', 'rate': 2.4875, 'min': 101, 'max': 100000},
         {'service': 7413, 'name': '🇮🇳 Telegram Random Izoh [India] [Kaf', 'rate': 2.4875, 'min': 101, 'max': 100000},
     ],
+    ('Telegram', 'ovoz', 'cheap'): [
+        {'service': 7415, 'name': 'Telegram Poll Votes [Refill: No] [Max: 300K] ', 'rate': 0.3125, 'min': 10, 'max': 100000},
+    ],
+    ('Telegram', 'avto', 'cheap'): [
+        {'service': 8611, 'name': 'Telegram Auto Views [1 post] [Fast] [Non Drop', 'rate': 0.0063, 'min': 10, 'max': 100000},
+        {'service': 8461, 'name': 'Telegram Auto Views [Refill: No] [Start Time:', 'rate': 0.0228, 'min': 10, 'max': 100000},
+        {'service': 8468, 'name': 'Telegram Auto Views [1 post] [Fast] [Non Drop', 'rate': 0.025, 'min': 10, 'max': 100000},
+        {'service': 7369, 'name': 'Telegram Auto Views [5 Future Posts] [Max: 20', 'rate': 0.1125, 'min': 10, 'max': 100000},
+        {'service': 7377, 'name': '🇷🇺 Telegram Auto Views [10 Future Posts] [Rus', 'rate': 0.125, 'min': 10, 'max': 100000},
+        {'service': 7370, 'name': 'Telegram Auto Views [10 Future Posts] [Max: 2', 'rate': 0.225, 'min': 10, 'max': 100000},
+    ],
+    ('Instagram', 'hikoya', 'cheap'): [
+        {'service': 312, 'name': 'Instagram Story Views [Max: 100K] [Start Time', 'rate': 0.0032, 'min': 10, 'max': 100000},
+        {'service': 4435, 'name': 'Instagram Story Views [Max: 4K] [Start Time: ', 'rate': 0.0168, 'min': 10, 'max': 100000},
+        {'service': 8792, 'name': 'Instagram Story Views [Max: 50K] [Start Time:', 'rate': 0.0688, 'min': 10, 'max': 100000},
+        {'service': 9333, 'name': 'Instagram Story Views [Max: 40K] [Start Time:', 'rate': 0.075, 'min': 10, 'max': 100000},
+        {'service': 414, 'name': 'Instagram Story Views [ALL STORIES] [Max: 50K', 'rate': 0.1, 'min': 10, 'max': 100000},
+        {'service': 3428, 'name': 'Instagram Story Views [Max: 10K] [Start Time:', 'rate': 0.1, 'min': 10, 'max': 100000},
+    ],
+    ('Instagram', 'saqlash', 'cheap'): [
+        {'service': 7672, 'name': 'Instagram Saves [Max: 100K] [Start Time: 0-1 ', 'rate': 0.0024, 'min': 10, 'max': 100000},
+        {'service': 8394, 'name': 'Instagram Saves [Max: 5K] [Start Time: 0 - 1 ', 'rate': 0.0075, 'min': 10, 'max': 100000},
+        {'service': 805, 'name': 'Instagram Auto Saves [Max: 20K] [Start Time: ', 'rate': 0.0775, 'min': 10, 'max': 100000},
+        {'service': 2941, 'name': 'Instagram Auto Saves [Max: 50K] [Start Time: ', 'rate': 0.0775, 'min': 10, 'max': 100000},
+        {'service': 803, 'name': 'Instagram Auto Saves [Max: 5K] [Start Time: 1', 'rate': 0.0775, 'min': 10, 'max': 100000},
+        {'service': 8693, 'name': 'Instagram Saves [HQ] [Max: 50K] [Start Time: ', 'rate': 0.0938, 'min': 10, 'max': 100000},
+    ],
+    ('Instagram', 'avto', 'cheap'): [
+        {'service': 8577, 'name': 'Instagram Auto Views [Max: 5M] [Start Time: 0', 'rate': 0.0015, 'min': 10, 'max': 100000},
+        {'service': 795, 'name': 'Instagram Auto Views [Max: 9M] [Start Time: 0', 'rate': 0.0032, 'min': 10, 'max': 100000},
+        {'service': 798, 'name': 'Instagram Auto Views [Max: 1M] [Start Time: I', 'rate': 0.0063, 'min': 10, 'max': 100000},
+        {'service': 793, 'name': 'Instagram Auto Views [Max: 500K] [Start Time:', 'rate': 0.01, 'min': 10, 'max': 100000},
+        {'service': 5939, 'name': 'Instagram Auto Views [Max: 10M] [Start Time: ', 'rate': 0.01, 'min': 10, 'max': 100000},
+        {'service': 731, 'name': 'Instagram Auto Views [Max: 1M] [Start Time: 0', 'rate': 0.03, 'min': 10, 'max': 100000},
+    ],
+    ('TikTok', 'saqlash', 'cheap'): [
+        {'service': 54, 'name': 'TikTok Saves [Max: 100K] [Refill: 30D] [Start', 'rate': 0.0079, 'min': 10, 'max': 100000},
+        {'service': 9405, 'name': 'TikTok Saves [Max: 10M] [Start Time: 0 - 1 Hr', 'rate': 0.0213, 'min': 10, 'max': 100000},
+        {'service': 6209, 'name': 'TikTok Saves [Max: 2M] [Refill: 30D] [Start T', 'rate': 0.0213, 'min': 10, 'max': 100000},
+        {'service': 10060, 'name': 'TikTok Saves [Max: 500K] [Refill: 365D] [Star', 'rate': 0.0213, 'min': 10, 'max': 100000},
+        {'service': 10257, 'name': 'TikTok Saves [Max: 1M] [Refill: No] [Start Ti', 'rate': 0.0625, 'min': 10, 'max': 100000},
+        {'service': 8047, 'name': 'TikTok Saves [Max: 10M] [Refill: 30D] [Start ', 'rate': 0.0625, 'min': 10, 'max': 100000},
+    ],
 }
 
 def find_curated_service(service_id: int) -> dict | None:

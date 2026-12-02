@@ -334,21 +334,31 @@ async def btn_order(message: types.Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("plat:"))
 async def cb_platform(callback: types.CallbackQuery):
     plat = callback.data.split(":", 1)[1]
-    ikb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="👥 Obunachi", callback_data=f"sub:{plat}:obuna"),
-                InlineKeyboardButton(text="👁 Ko'rish (Prasmotr)", callback_data=f"sub:{plat}:korish"),
-            ],
-            [
-                InlineKeyboardButton(text="❤️ Layk / Reaksiya", callback_data=f"sub:{plat}:layk"),
-                InlineKeyboardButton(text="💬 Izoh / Ulashish", callback_data=f"sub:{plat}:izoh"),
-            ],
-        ]
-    )
+    rows = [
+        [
+            InlineKeyboardButton(text="👥 Obunachi", callback_data=f"sub:{plat}:obuna"),
+            InlineKeyboardButton(text="👁 Ko'rish (Prasmotr)", callback_data=f"sub:{plat}:korish"),
+        ],
+        [
+            InlineKeyboardButton(text="❤️ Layk / Reaksiya", callback_data=f"sub:{plat}:layk"),
+            InlineKeyboardButton(text="💬 Izoh / Ulashish", callback_data=f"sub:{plat}:izoh"),
+        ],
+    ]
+    extra_btns = []
+    if (plat, "hikoya", "cheap") in services_catalog.CURATED_SERVICES:
+        extra_btns.append(InlineKeyboardButton(text="📖 Hikoya ko'rish", callback_data=f"sub:{plat}:hikoya"))
+    if (plat, "avto", "cheap") in services_catalog.CURATED_SERVICES:
+        extra_btns.append(InlineKeyboardButton(text="👀 Avto ko'rishlar", callback_data=f"sub:{plat}:avto"))
+    if (plat, "saqlash", "cheap") in services_catalog.CURATED_SERVICES:
+        extra_btns.append(InlineKeyboardButton(text="💾 Saqlash / Ulashish", callback_data=f"sub:{plat}:saqlash"))
+    if (plat, "ovoz", "cheap") in services_catalog.CURATED_SERVICES:
+        extra_btns.append(InlineKeyboardButton(text="📊 Ovoz berish", callback_data=f"sub:{plat}:ovoz"))
+    for i in range(0, len(extra_btns), 2):
+        rows.append(extra_btns[i : i + 2])
+
     await callback.message.edit_text(
         f"🌐 <b>{plat}</b>\n\nQaysi xizmat turi kerak?",
-        reply_markup=ikb,
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
         parse_mode="HTML",
     )
     await callback.answer()
