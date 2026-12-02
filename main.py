@@ -360,16 +360,16 @@ async def cb_subcat(callback: types.CallbackQuery):
     refill_list = services_catalog.CURATED_SERVICES.get((plat, sub, "refill"), [])
     cheap_list = services_catalog.CURATED_SERVICES.get((plat, sub, "cheap"), [])
     combined = []
-    for s in refill_list:
-        item = dict(s)
-        item["_tag"] = "✅ Garant"
-        combined.append(item)
-    for s in cheap_list:
+    for s in cheap_list[:3]:
         item = dict(s)
         item["_tag"] = "⚡ Garantsiz"
         combined.append(item)
+    for s in refill_list[:7]:
+        item = dict(s)
+        item["_tag"] = "✅ Garant"
+        combined.append(item)
     combined.sort(key=lambda x: float(x.get("rate", 999)))
-    top = combined[:10]
+    top = combined
 
     if not top:
         await callback.answer("Xizmatlar yuklanmoqda...")
