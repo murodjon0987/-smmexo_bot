@@ -134,7 +134,6 @@ def fmt_uzs(amount: int) -> str:
     return f"{amount:,}".replace(",", " ")
 
 
-@dp.message(CommandStart())
 SPONSOR_CHANNEL = "@my_shaxsiyolam"
 SPONSOR_URL = "https://t.me/my_shaxsiyolam"
 
@@ -168,6 +167,7 @@ async def cb_check_sub(callback: types.CallbackQuery):
         await callback.answer("❌ Siz hali kanalga obuna bo'lmadingiz!", show_alert=True)
 
 
+@dp.message(CommandStart())
 async def cmd_start(message: types.Message, command: CommandObject, state: FSMContext):
     await state.clear()
     u = await db.get_or_create_user(
