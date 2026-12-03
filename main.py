@@ -557,7 +557,6 @@ async def cb_subcat(callback: types.CallbackQuery):
 
         is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
         # Kafolat muddatini ajratib olish
-        import re as _re
         m_days = _re.search(r"(\d+)\s*(?:kun|d\b|days?)", low)
         if "umrbod" in low or "lifetime" in low:
             garant_str = "♻️Umrbod"
@@ -691,7 +690,6 @@ async def cb_tier(callback: types.CallbackQuery):
 
         is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
         # Kafolat muddatini ajratib olish
-        import re as _re
         m_days = _re.search(r"(\d+)\s*(?:kun|d\b|days?)", low)
         if "umrbod" in low or "lifetime" in low:
             garant_str = "♻️Umrbod"
