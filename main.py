@@ -1038,8 +1038,8 @@ async def cb_vnum_service(callback: types.CallbackQuery):
                         min_cost_rub = cost
         if min_cost_rub is None:
             continue
-        # 5sim narxi (RUB) -> UZS (~140 so'm) + 75% ustama
-        uzs_price = int(math.ceil((min_cost_rub * 140 * 1.75) / 100.0) * 100)
+        # 5sim narxi (USD) -> UZS + 75% ustama
+        uzs_price = int(math.ceil((min_cost_rub * config.USD_TO_UZS * 1.75) / 100.0) * 100)
         rows.append([
             InlineKeyboardButton(
                 text=f"{label} — {fmt_uzs(uzs_price)} so'm",
