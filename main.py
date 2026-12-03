@@ -983,21 +983,10 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
 @dp.message(F.text == "📞 Virtual raqam")
 async def btn_virtual_numbers(message: types.Message, state: FSMContext):
     await state.clear()
-    ikb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="📱 Telegram", callback_data="vnum:telegram"),
-                InlineKeyboardButton(text="💬 WhatsApp", callback_data="vnum:whatsapp"),
-            ],
-            [
-                InlineKeyboardButton(text="📸 Instagram", callback_data="vnum:instagram"),
-            ],
-        ]
-    )
     await message.answer(
-        "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
-        "Qaysi xizmat uchun raqam kerak?",
-        reply_markup=ikb,
+        "🛠️ <b>Virtual raqamlar bo'limi</b>\n\n"
+        "Hozircha bu bo'limda ta'mirlash ishlari olib borilmoqda. Tez orada qayta ishga tushadi!",
+        reply_markup=main_kb(),
         parse_mode="HTML",
     )
 
