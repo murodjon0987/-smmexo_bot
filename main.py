@@ -57,10 +57,10 @@ class AdminTopupStates(StatesGroup):
 def main_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="📦 Buyurtmalarim")],
-            [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="👥 Do'st taklif qilish")],
-            [KeyboardButton(text="👤 Profilim"), KeyboardButton(text="📖 Qo'llanma")],
-            [KeyboardButton(text="☎️ Admin"), KeyboardButton(text="📞 Virtual raqam")],
+            [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="📞 Virtual raqam")],
+            [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="📦 Buyurtmalarim")],
+            [KeyboardButton(text="👥 Do'st taklif qilish"), KeyboardButton(text="👤 Profilim")],
+            [KeyboardButton(text="📖 Qo'llanma")],
         ],
         resize_keyboard=True,
     )
