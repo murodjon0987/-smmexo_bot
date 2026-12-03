@@ -18,6 +18,7 @@ from aiogram.types import (
 import config
 import database as db
 import jap_api
+import fivesim_api
 import services_catalog
 
 if not config.BOT_TOKEN:
@@ -59,7 +60,7 @@ def main_kb() -> ReplyKeyboardMarkup:
             [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="📦 Buyurtmalarim")],
             [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="👥 Do'st taklif qilish")],
             [KeyboardButton(text="👤 Profilim"), KeyboardButton(text="📖 Qo'llanma")],
-            [KeyboardButton(text="☎️ Admin")],
+            [KeyboardButton(text="☎️ Admin"), KeyboardButton(text="📞 Virtual raqam")],
         ],
         resize_keyboard=True,
     )
@@ -977,6 +978,192 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
         reply_markup=ikb,
         parse_mode="HTML",
     )
+
+
+@dp.message(F.text == "📞 Virtual raqam")
+async def btn_virtual_numbers(message: types.Message, state: FSMContext):
+    await state.clear()
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="📱 Telegram", callback_data="vnum:telegram"),
+                InlineKeyboardButton(text="💬 WhatsApp", callback_data="vnum:whatsapp"),
+            ],
+            [
+                InlineKeyboardButton(text="📸 Instagram", callback_data="vnum:instagram"),
+            ],
+        ]
+    )
+    await message.answer(
+        "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
+        "Qaysi xizmat uchun raqam kerak?",
+        reply_markup=ikb,
+        parse_mode="HTML",
+    )
+
+
+VNUM_COUNTRIES = [
+    ("indonesia", "🇮🇩 Indoneziya"),
+    ("russia", "🇷🇺 Rossiya"),
+    ("kazakhstan", "🇰🇿 Qozog'iston"),
+    ("usa", "🇺🇸 AQSh"),
+    ("england", "🇬🇧 Angliya"),
+    ("philippines", "🇵🇭 Filippin"),
+    ("india", "🇮🇳 Hindiston"),
+    ("vietnam", "🇻🇳 Vetnam"),
+    ("malaysia", "🇲🇾 Malayziya"),
+    ("brazil", "🇧🇷 Braziliya"),
+]
+
+
+@dp.callback_query(F.data.startswith("vnum:"))
+async def cb_vnum_service(callback: types.CallbackQuery):
+    product = callback.data.split(":", 1)[1]
+    await callback.answer("⏳ Narxlar yuklanmoqda...")
+    try:
+        data = await fivesim_api.get_prices(product)
+        prod_data = data.get(product, {})
+    except Exception:
+        prod_data = {}
+
+    rows = []
+    for code, label in VNUM_COUNTRIES:
+        c_info = prod_data.get(code)
+        min_cost_rub = None
+        if isinstance(c_info, dict):
+            for op_info in c_info.values():
+                if isinstance(op_info, dict) and op_info.get("count", 0) > 0:
+                    cost = float(op_info.get("cost", 0))
+                    if cost > 0 and (min_cost_rub is None or cost < min_cost_rub):
+                        min_cost_rub = cost
+        if min_cost_rub is None:
+            continue
+        # 5sim narxi (RUB) -> UZS (~140 so'm) + 75% ustama
+        uzs_price = int(math.ceil((min_cost_rub * 140 * 1.75) / 100.0) * 100)
+        rows.append([
+            InlineKeyboardButton(
+                text=f"{label} — {fmt_uzs(uzs_price)} so'm",
+                callback_data=f"vbuy:{product}:{code}:{uzs_price}",
+            )
+        ])
+
+    if not rows:
+        await callback.message.edit_text("⚠️ Hozircha bu xizmat uchun bo'sh raqamlar topilmadi.")
+        return
+
+    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data="vnum_back")])
+    await callback.message.edit_text(
+        f"📞 <b>{product.capitalize()}</b> — davlatni tanlang:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data == "vnum_back")
+async def cb_vnum_back(callback: types.CallbackQuery):
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="📱 Telegram", callback_data="vnum:telegram"),
+                InlineKeyboardButton(text="💬 WhatsApp", callback_data="vnum:whatsapp"),
+            ],
+            [
+                InlineKeyboardButton(text="📸 Instagram", callback_data="vnum:instagram"),
+            ],
+        ]
+    )
+    await callback.message.edit_text(
+        "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
+        "Qaysi xizmat uchun raqam kerak?",
+        reply_markup=ikb,
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("vbuy:"))
+async def cb_vnum_buy(callback: types.CallbackQuery):
+    _, product, country, price_str = callback.data.split(":", 3)
+    uzs_price = int(price_str)
+    user_id = callback.from_user.id
+
+    if not config.FIVESIM_API_KEY:
+        await callback.answer("⚠️ Virtual raqamlar tizimi tez orada ishga tushadi!", show_alert=True)
+        return
+
+    bal = await db.get_balance(user_id)
+    if bal < uzs_price:
+        await callback.answer(f"❌ Balans yetarli emas! Kerak: {fmt_uzs(uzs_price)} so'm", show_alert=True)
+        return
+
+    res = await fivesim_api.buy_number(country, product)
+    if "error" in res or not res.get("id"):
+        await callback.answer("⚠️ Hozircha bu davlatda bo'sh raqam yo'q, boshqasini tanlang.", show_alert=True)
+        return
+
+    order_id = res["id"]
+    phone = res.get("phone", "")
+    await db.deduct_balance(user_id, uzs_price)
+
+    ikb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="❌ Bekor qilish (Pulni qaytarish)", callback_data=f"vcancel:{order_id}:{uzs_price}")]
+        ]
+    )
+    await callback.message.edit_text(
+        f"✅ <b>Raqam olindi!</b>\n\n"
+        f"📱 Xizmat: <b>{product.capitalize()}</b>\n"
+        f"📞 Raqam: <code>{phone}</code>\n"
+        f"💰 Narxi: <b>{fmt_uzs(uzs_price)} so'm</b>\n\n"
+        "⏳ <i>SMS-kod kelishini kutyapman (avtomatik yuboriladi)...</i>",
+        reply_markup=ikb,
+        parse_mode="HTML",
+    )
+    asyncio.create_task(_watch_vnum_sms(order_id, user_id, phone, uzs_price))
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("vcancel:"))
+async def cb_vnum_cancel(callback: types.CallbackQuery):
+    _, oid_str, price_str = callback.data.split(":", 2)
+    order_id = int(oid_str)
+    uzs_price = int(price_str)
+    res = await fivesim_api.cancel_order(order_id)
+    if res.get("status") == "CANCELED":
+        await db.add_balance(callback.from_user.id, uzs_price)
+        await callback.message.edit_text(
+            f"♻️ Buyurtma bekor qilindi va <b>{fmt_uzs(uzs_price)} so'm</b> balansingizga qaytarildi."
+        )
+    else:
+        await callback.answer("⚠️ Bekor qilib bo'lmadi (kod kelgan bo'lishi mumkin).", show_alert=True)
+
+
+async def _watch_vnum_sms(order_id: int, user_id: int, phone: str, uzs_price: int):
+    for _ in range(180):  # 15 daqiqa (har 5 soniyada)
+        await asyncio.sleep(5)
+        try:
+            res = await fivesim_api.check_order(order_id)
+            sms_list = res.get("sms") or []
+            if sms_list:
+                code = sms_list[-1].get("code") or sms_list[-1].get("text", "")
+                await bot.send_message(
+                    user_id,
+                    f"📩 <b>SMS-kod keldi!</b>\n\n"
+                    f"📞 Raqam: <code>{phone}</code>\n"
+                    f"🔑 Kod: <code>{code}</code>",
+                    parse_mode="HTML",
+                )
+                return
+            if res.get("status") in ("CANCELED", "TIMEOUT", "BANNED"):
+                await db.add_balance(user_id, uzs_price)
+                await bot.send_message(
+                    user_id,
+                    f"⌛ Vaqt tugadi ({phone}). <b>{fmt_uzs(uzs_price)} so'm</b> balansingizga qaytarildi.",
+                    parse_mode="HTML",
+                )
+                return
+        except Exception:
+            pass
 
 
 @dp.message(Command("admin"))

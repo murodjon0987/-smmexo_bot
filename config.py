@@ -22,4 +22,5 @@ CARD_2_OWNER = os.getenv("CARD_2_OWNER", CARD_1_OWNER).strip()
 
 MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "70"))
 USD_TO_UZS = float(os.getenv("USD_TO_UZS", "12800"))
+FIVESIM_API_KEY = os.getenv("FIVESIM_API_KEY", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
