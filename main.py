@@ -126,8 +126,12 @@ def translate_service_name(name: str) -> str:
     return out
 
 
-def calc_uzs_price(rate_per_1000_usd: float, quantity: int) -> int:
-    usd_cost = (rate_per_1000_usd / 1000.0) * quantity
+def calc_uzs_price(rate_per_1000: float, quantity: int) -> int:
+    if rate_per_1000 > 50:
+        uzs_cost = (rate_per_1000 / 1000.0) * quantity
+        uzs_with_markup = uzs_cost * (1.0 + config.MARKUP_PERCENT / 100.0)
+        return max(100, int(math.ceil(uzs_with_markup / 100.0) * 100))
+    usd_cost = (rate_per_1000 / 1000.0) * quantity
     usd_with_markup = usd_cost * (1.0 + config.MARKUP_PERCENT / 100.0)
     return max(100, int(math.ceil(usd_with_markup * config.USD_TO_UZS / 100.0) * 100))
 
