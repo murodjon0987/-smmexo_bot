@@ -1,14 +1,26 @@
 .env
 .venv/
+venv/
 __pycache__/
 *.pyc
+*.pyo
 *.db
 *.log
+
+# Panel/5SIM'dan saqlangan katta fayllar va dump'lar
 *.html
-Services_files/
+*_files/
 services_cache.json
-_finish_test.py
-_test_result.txt
+services_dump.json
+
+# Rasm fayllari (kodda ishlatilmaydi; kerak bo'lsa file_id bilan yuboriladi)
+*.jpg
+*.jpeg
+*.png
+*.webp
+
+# Lokal yordamchi skriptlar (repoga kerak emas)
+_clean_dead.py_test_result.txt
 push.bat
 test.bat
 deploy.bat

@@ -355,6 +355,33 @@ async def update_order_status(jap_order_id: int, status: str) -> None:
         await db.commit()
 
 
+async def get_pending_orders() -> list[dict]:
+    """Bot qayta ishga tushganda kuzatishni davom ettirish uchun pending buyurtmalar."""
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT user_id, jap_order_id, service_name, quantity, uzs_paid
+                FROM orders WHERE status = 'pending'
+                ORDER BY id DESC LIMIT 200
+                """
+            )
+        return [dict(r) for r in rows]
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT user_id, jap_order_id, service_name, quantity, uzs_paid
+            FROM orders WHERE status = 'pending'
+            ORDER BY id DESC LIMIT 200
+            """
+        ) as cur:
+            rows = await cur.fetchall()
+    return [dict(r) for r in rows]
+
+
 async def get_admin_stats() -> dict:
     if USE_PG:
         pool = await _get_pool()

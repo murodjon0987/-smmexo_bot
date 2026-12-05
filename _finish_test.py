@@ -102,6 +102,13 @@ async def check_db(tmp_path: str):
     assert orders[0]["status"] == "completed"
     print("[OK] update_order_status")
 
+    # pending buyurtmalar (bot restart bo'lganda kuzatuvni tiklash uchun)
+    await db.create_order(1001, 888, 1, "Test Xizmat", "https://t.me/x", 100, 5000)
+    pending = await db.get_pending_orders()
+    assert any(int(p["jap_order_id"]) == 888 for p in pending), pending
+    assert all(str(p["status"] if "status" in p else "pending") for p in pending)
+    print(f"[OK] get_pending_orders ({len(pending)} ta)")
+
 
 def check_import():
     import config

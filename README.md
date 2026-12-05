@@ -1,0 +1,86 @@
+# @smmexo_bot
+
+SMM xizmatlari va virtual raqamlarni sotuvchi Telegram bot.
+Katalog `smmsb.uz` panel API'sidan **avtomatik** yuklanadi.
+
+## Nima bor
+
+| Bo'lim | Tavsif |
+|---|---|
+| 🛒 Buyurtma berish | Platforma → bo'lim → xizmat (rangli tugmalar) |
+| 📞 Virtual raqam | 5SIM orqali SMS-aktivatsiya raqamlari |
+| 💳 Balans to'ldirish | Karta orqali, admin tasdiqlaydi |
+| 📦 Buyurtmalarim | Tarix va ♻️ Refill |
+| 👥 Do'st taklif qilish | Referal bonusi |
+| ☎️ Admin | Adminga yozish |
+
+## O'rnatish (lokal)
+
+```bash
+py -3 -m venv .venv
+.venv\Scripts\activate
+py -3 -m pip install -r requirements.txt
+copy .env.example .env
+```
+
+`.env` faylini to'ldiring — kamida `BOT_TOKEN`, `ADMIN_IDS`, `JAP_API_URL`, `JAP_API_KEY`.
+
+```bash
+py -3 main.py
+```
+
+## Deploy (Render)
+
+1. Repo'ni ulang, **Runtime: Python**
+2. Build: `pip install -r requirements.txt`
+3. Start: `python main.py` (Procfile'da bor)
+4. **Environment** bo'limiga `.env.example`dagi o'zgaruvchilarni kiriting
+5. `DATABASE_URL` bo'sh bo'lsa SQLite ishlatiladi — Render'da **Postgres** ulash tavsiya etiladi (SQLite diskka yozmaydi)
+
+## Admin buyruqlari
+
+| Buyruq | Vazifasi |
+|---|---|
+| `/admin` | Statistika va buyruqlar ro'yxati |
+| `/sync` | Panel API'dan katalogni majburiy qayta yuklash |
+| `/diag` | API ulanishi, valyuta va kategoriya diagnostikasi |
+| `/fivesim` | 5SIM balansi va sozlamalari |
+| `/users` | Top 25 foydalanuvchi |
+| `/addbal ID SUMMA` | Balans qo'shish/ayirish |
+| `/rassilka` | Barchaga xabar yuborish |
+
+## Narx hisoblash
+
+```
+panel rate (1000 ta uchun)
+  ├─ USD bo'lsa  → × USD_TO_UZS
+  └─ UZS bo'lsa  → o'zgarishsiz
+  → / 1000 × miqdor
+  → × (1 + MARKUP_PERCENT/100)
+  → 100 so'mga yuqoriga yaxlitlash
+```
+
+`PANEL_CURRENCY=AUTO` bo'lsa valyuta qiymatga qarab aniqlanadi.
+Qo'shimcha himoya: `USD` deb belgilangan bo'lsa-yu rate ≥ 1000 bo'lsa — so'm deb qabul qilinadi (ikki marta ko'payishining oldini oladi).
+
+## Virtual raqamlar
+
+5SIM narxlari **rubl (RUB)**da keladi:
+
+```
+cost_rub × RUB_TO_UZS × (1 + VNUM_MARKUP_PERCENT/100)  →  minimum 1000 so'm
+```
+
+Pul xavfsizligi: raqam olinmasa pul yechilmaydi; SMS kelmasa/bekor bo'lsa avtomatik qaytariladi.
+
+## Loyiha tuzilishi
+
+```
+main.py          — barcha handlerlar, katalog, narx
+jap_api.py       — SMM panel klienti + kesh
+fivesim_api.py   — 5SIM klienti
+database.py      — SQLite / Postgres (dual backend)
+config.py        — env o'zgaruvchilari
+dump_services.py — panel katalogini tekshirish (CLI)
+sync_services.py — katalogni keshga yozish (CLI)
+```
