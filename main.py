@@ -1588,9 +1588,36 @@ def _vnum_products_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def _vnum_maintenance_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="✍️ Adminga yozish", url="https://t.me/wenzone72")]
+        ]
+    )
+
+
+VNUM_MAINTENANCE_TEXT = (
+    "🛠 <b>Virtual raqamlar — ta'mirlash ishlari</b>\n\n"
+    "Hozircha bu bo'lim vaqtincha ishlamayapti.\n"
+    "Biz raqam provayderini almashtiryapmiz — narxlar va mavjud raqamlar "
+    "tekshirilmoqda.\n\n"
+    "⏳ <b>Tez orada ishga tushadi.</b>\n\n"
+    "Bu vaqt ichida SMM xizmatlarimiz (obunachilar, layklar, ko'rishlar) "
+    "to'liq ishlayapti.\n\n"
+    "Savolingiz bo'lsa, adminga yozing 👇"
+)
+
+
 @dp.message(F.text == "📞 Virtual raqam")
 async def btn_virtual_numbers(message: types.Message, state: FSMContext):
     await state.clear()
+    if config.VNUM_MAINTENANCE:
+        await message.answer(
+            VNUM_MAINTENANCE_TEXT,
+            reply_markup=_vnum_maintenance_kb(),
+            parse_mode="HTML",
+        )
+        return
     if not config.FIVESIM_API_KEY:
         await message.answer(
             "⚠️ <b>Virtual raqamlar hozircha o'chirilgan.</b>\n\n"
@@ -1610,6 +1637,9 @@ async def btn_virtual_numbers(message: types.Message, state: FSMContext):
 
 @dp.callback_query(F.data.startswith("vnum:"))
 async def cb_vnum_service(callback: types.CallbackQuery):
+    if config.VNUM_MAINTENANCE:
+        await callback.answer("🛠 Bo'lim ta'mirlashda.", show_alert=True)
+        return
     product = callback.data.split(":", 1)[1]
     await callback.answer("⏳ Narxlar yuklanmoqda...")
     try:
@@ -1704,6 +1734,14 @@ async def cb_vnum_service(callback: types.CallbackQuery):
 
 @dp.callback_query(F.data == "vnum_back")
 async def cb_vnum_back(callback: types.CallbackQuery):
+    if config.VNUM_MAINTENANCE:
+        await _safe_edit(
+            callback.message,
+            VNUM_MAINTENANCE_TEXT,
+            _vnum_maintenance_kb().inline_keyboard,
+        )
+        await callback.answer()
+        return
     await _safe_edit(
         callback.message,
         "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
@@ -1718,6 +1756,10 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
     _, product, country, price_str = callback.data.split(":", 3)
     uzs_price = int(price_str)
     user_id = callback.from_user.id
+
+    if config.VNUM_MAINTENANCE:
+        await callback.answer("🛠 Bo'lim ta'mirlashda. Tez orada ishga tushadi.", show_alert=True)
+        return
 
     if not config.FIVESIM_API_KEY:
         await callback.answer("⚠️ Virtual raqamlar hozircha o'chirilgan (admin sozlashi kerak).", show_alert=True)

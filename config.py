@@ -31,5 +31,13 @@ FIVESIM_BASE_URL = os.getenv("FIVESIM_BASE_URL", "https://5sim.net/v1").strip()
 RUB_TO_UZS = float(os.getenv("RUB_TO_UZS", "160"))
 # Virtual raqamlarga ustama (foiz)
 VNUM_MARKUP_PERCENT = float(os.getenv("VNUM_MARKUP_PERCENT", "75"))
+
+# --- Virtual raqamlar: numbers.net.uz (asosiy manba) ---
+VNUM_API_KEY = os.getenv("VNUM_API_KEY", "").strip()
+VNUM_BASE_URL = os.getenv("VNUM_BASE_URL", "https://numbers.net.uz/api").strip()
+
+# Virtual raqamlar bo'limi vaqtincha yopiq (ta'mirlash).
+# "1" bo'lsa foydalanuvchiga "ta'mirlashda" xabari chiqadi; ishga tushirish uchun "" qiling.
+VNUM_MAINTENANCE = os.getenv("VNUM_MAINTENANCE", "1").strip().lower() in ("1", "true", "yes", "on")
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 PORT = int(os.getenv("PORT", "10000"))

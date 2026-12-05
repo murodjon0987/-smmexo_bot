@@ -275,7 +275,23 @@ def check_virtual_numbers():
     # config qiymatlari mavjud
     assert hasattr(config, "RUB_TO_UZS")
     assert hasattr(config, "VNUM_MARKUP_PERCENT")
-    print(f"[OK] virtual raqamlar: 10 RUB -> {p} so'm, xizmatlar={len(main.VNUM_PRODUCTS)}")
+    assert hasattr(config, "VNUM_MAINTENANCE")
+
+    # ta'mirlash rejimi matni va klaviaturasi
+    assert "ta'mirlash" in main.VNUM_MAINTENANCE_TEXT.lower(), main.VNUM_MAINTENANCE_TEXT[:60]
+    mk = main._vnum_maintenance_kb()
+    assert len(mk.inline_keyboard) == 1
+    assert "t.me/wenzone72" in mk.inline_keyboard[0][0].url
+
+    # ta'mirlash rejimi handleri bor va config'ga tayanadi
+    import inspect
+
+    src = inspect.getsource(main.btn_virtual_numbers)
+    assert "VNUM_MAINTENANCE" in src, "btn_virtual_numbers ta'mirlash rejimini tekshirmaydi"
+    assert "VNUM_MAINTENANCE" in inspect.getsource(main.cb_vnum_service)
+    assert "VNUM_MAINTENANCE" in inspect.getsource(main.cb_vnum_buy)
+    print(f"[OK] virtual raqamlar: 10 RUB -> {p} so'm, xizmatlar={len(main.VNUM_PRODUCTS)}, "
+          f"ta'mirlash={config.VNUM_MAINTENANCE}")
 
 
 def main() -> int:

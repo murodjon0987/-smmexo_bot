@@ -49,6 +49,19 @@ async def init_db():
                     status TEXT DEFAULT 'pending',
                     created_at INTEGER
                 );
+                CREATE TABLE IF NOT EXISTS vnum_orders (
+                    id SERIAL PRIMARY KEY,
+                    user_id BIGINT,
+                    provider_order_id BIGINT,
+                    network TEXT,
+                    network_name TEXT,
+                    country TEXT,
+                    phone TEXT,
+                    price_uzs INTEGER,
+                    status TEXT DEFAULT 'waiting',
+                    sms_code TEXT,
+                    created_at INTEGER
+                );
             """)
         return
 
@@ -79,6 +92,19 @@ async def init_db():
                 user_id INTEGER,
                 amount_uzs INTEGER,
                 status TEXT DEFAULT 'pending',
+                created_at INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS vnum_orders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                provider_order_id INTEGER,
+                network TEXT,
+                network_name TEXT,
+                country TEXT,
+                phone TEXT,
+                price_uzs INTEGER,
+                status TEXT DEFAULT 'waiting',
+                sms_code TEXT,
                 created_at INTEGER
             );
         """)
@@ -376,6 +402,94 @@ async def get_pending_orders() -> list[dict]:
             SELECT user_id, jap_order_id, service_name, quantity, uzs_paid
             FROM orders WHERE status = 'pending'
             ORDER BY id DESC LIMIT 200
+            """
+        ) as cur:
+            rows = await cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+async def create_vnum_order(
+    user_id: int,
+    provider_order_id: int,
+    network: str,
+    network_name: str,
+    country: str,
+    phone: str,
+    price_uzs: int,
+) -> int:
+    """Virtual raqam buyurtmasini yozib qo'yadi (bot restart bo'lsa kuzatish uchun)."""
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            oid = await conn.fetchval(
+                """
+                INSERT INTO vnum_orders
+                    (user_id, provider_order_id, network, network_name, country, phone, price_uzs, status, created_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, 'waiting', $8)
+                RETURNING id
+                """,
+                user_id, provider_order_id, network, network_name, country, phone, price_uzs, int(time.time()),
+            )
+        return oid
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            """
+            INSERT INTO vnum_orders
+                (user_id, provider_order_id, network, network_name, country, phone, price_uzs, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?)
+            """,
+            (user_id, provider_order_id, network, network_name, country, phone, price_uzs, int(time.time())),
+        )
+        await db.commit()
+        return cur.lastrowid
+
+
+async def update_vnum_status(provider_order_id: int, status: str, sms_code: str | None = None) -> None:
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE vnum_orders SET status = $1, sms_code = COALESCE($2, sms_code) WHERE provider_order_id = $3",
+                status, sms_code, provider_order_id,
+            )
+        return
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        if sms_code:
+            await db.execute(
+                "UPDATE vnum_orders SET status = ?, sms_code = ? WHERE provider_order_id = ?",
+                (status, sms_code, provider_order_id),
+            )
+        else:
+            await db.execute(
+                "UPDATE vnum_orders SET status = ? WHERE provider_order_id = ?",
+                (status, provider_order_id),
+            )
+        await db.commit()
+
+
+async def get_pending_vnum_orders() -> list[dict]:
+    """Bot restart bo'lganda SMS kuzatuvini tiklash uchun."""
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT user_id, provider_order_id, network, network_name, country, phone, price_uzs
+                FROM vnum_orders WHERE status = 'waiting'
+                ORDER BY id DESC LIMIT 100
+                """
+            )
+        return [dict(r) for r in rows]
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            """
+            SELECT user_id, provider_order_id, network, network_name, country, phone, price_uzs
+            FROM vnum_orders WHERE status = 'waiting'
+            ORDER BY id DESC LIMIT 100
             """
         ) as cur:
             rows = await cur.fetchall()
