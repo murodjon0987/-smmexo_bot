@@ -406,6 +406,25 @@ def back_kb() -> ReplyKeyboardMarkup:
     )
 
 
+# Menyu tugmalari — holat (state) ichida ham ishlashi kerak,
+# shuning uchun ularni "state filteridan ozod" qilamiz.
+MENU_BUTTONS = (
+    "🛒 Buyurtma berish",
+    "📞 Virtual raqam",
+    "💳 Balans to'ldirish",
+    "📦 Buyurtmalarim",
+    "👥 Do'st taklif qilish",
+    "👤 Profilim",
+    "📖 Qo'llanma",
+    "☎️ Admin",
+    "⬅️ Orqaga",
+)
+
+
+def is_menu_button(text: str) -> bool:
+    return (text or "").strip() in MENU_BUTTONS
+
+
 async def get_cached_services() -> list[dict]:
     global _SERVICES_CACHE, _SERVICES_TS
     if not _SERVICES_CACHE or (time.time() - _SERVICES_TS > 600):
@@ -748,6 +767,18 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
             logger.warning(f"Admin {admin_id} ga chek yuborishda xato: {e}")
 
 
+@dp.message(TopupStates.waiting_for_receipt, ~F.text.in_(MENU_BUTTONS))
+async def step_topup_wrong(message: types.Message, state: FSMContext):
+    """Chek kutilyapti, lekin rasm emas — foydalanuvchini yo'naltirmiz."""
+    await message.answer(
+        "📸 <b>Iltimos, to'lov chekining rasmini (skrinshotini) yuboring.</b>\n\n"
+        "Chekni rasm yoki fayl sifatida yuboring.\n"
+        "Bekor qilish uchun <b>«⬅️ Orqaga»</b> tugmasini bosing.",
+        reply_markup=back_kb(),
+        parse_mode="HTML",
+    )
+
+
 @dp.callback_query(F.data.startswith("adm_pay_custom:"))
 async def cb_admin_approve_custom(callback: types.CallbackQuery, state: FSMContext):
     if callback.from_user.id not in config.ADMIN_IDS:
@@ -763,7 +794,7 @@ async def cb_admin_approve_custom(callback: types.CallbackQuery, state: FSMConte
     )
 
 
-@dp.message(AdminTopupStates.waiting_for_pay_amount, F.text)
+@dp.message(AdminTopupStates.waiting_for_pay_amount, F.text, ~F.text.in_(MENU_BUTTONS))
 async def step_admin_enter_amount(message: types.Message, state: FSMContext):
     if message.from_user.id not in config.ADMIN_IDS:
         return
@@ -1138,7 +1169,7 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
-@dp.message(OrderStates.waiting_for_quantity, F.text)
+@dp.message(OrderStates.waiting_for_quantity, F.text, ~F.text.in_(MENU_BUTTONS))
 async def step_quantity(message: types.Message, state: FSMContext):
     if not message.text.strip().isdigit():
         await message.answer("⚠️ Faqat raqam kiriting.")
@@ -1161,7 +1192,7 @@ async def step_quantity(message: types.Message, state: FSMContext):
     )
 
 
-@dp.message(OrderStates.waiting_for_link, F.text)
+@dp.message(OrderStates.waiting_for_link, F.text, ~F.text.in_(MENU_BUTTONS))
 async def step_link(message: types.Message, state: FSMContext):
     link = message.text.strip()
     if not (link.startswith("http://") or link.startswith("https://") or link.startswith("@")):

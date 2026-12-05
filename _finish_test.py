@@ -134,6 +134,7 @@ def check_import():
 
     check_categories()
     check_pricing()
+    check_menu_buttons()
     check_virtual_numbers()
 
 
@@ -217,6 +218,38 @@ def check_pricing():
     assert main.detect_panel_currency(13000) == "UZS"
     assert main.detect_panel_currency(0.90) == "USD"
     print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 0.90$ -> {p_usd} so'm")
+
+
+def check_menu_buttons():
+    """Menyu tugmalari state ichida ham ishlashi kerak (aks holda foydalanuvchi qotib qoladi)."""
+    import main
+
+    assert len(main.MENU_BUTTONS) >= 8, main.MENU_BUTTONS
+    for btn in ("🛒 Buyurtma berish", "⬅️ Orqaga", "☎️ Admin", "📞 Virtual raqam"):
+        assert btn in main.MENU_BUTTONS, f"Menyuda yo'q: {btn}"
+        assert main.is_menu_button(btn), btn
+    assert not main.is_menu_button("15000")
+    assert not main.is_menu_button("https://t.me/kanal")
+
+    # state handlerlari menyu tugmalarini istisno qilishi shart
+    import inspect
+
+    src = inspect.getsource(main)
+    state_handlers = [
+        "TopupStates.waiting_for_receipt",
+        "OrderStates.waiting_for_quantity",
+        "OrderStates.waiting_for_link",
+        "AdminTopupStates.waiting_for_pay_amount",
+    ]
+    for sh in state_handlers:
+        idx = src.find(f"@dp.message({sh}")
+        assert idx != -1, f"Handler topilmadi: {sh}"
+        line_end = src.find("\n", idx)
+        header = src[idx:line_end]
+        if sh == "TopupStates.waiting_for_receipt" and "F.photo" in header:
+            continue  # rasm handleri — menyu tugmasi emas
+        assert "MENU_BUTTONS" in header, f"{sh} menyu tugmalarini yutadi: {header.strip()}"
+    print(f"[OK] menyu tugmalari: {len(main.MENU_BUTTONS)} ta, state handlerlari himoyalangan")
 
 
 def check_virtual_numbers():
