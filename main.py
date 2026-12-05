@@ -1592,15 +1592,21 @@ async def cb_vnum_service(callback: types.CallbackQuery):
         await _vnum_country_names()
     except Exception:
         pass
+    net_error = False
     try:
         data = await fivesim_api.get_prices(product)
+        if isinstance(data, dict) and data.get("error"):
+            net_error = True
     except Exception as e:
         logger.exception(f"5SIM prices xato: {e}")
         data = {}
+        net_error = True
     prod_data = data.get(product, {}) if isinstance(data, dict) else {}
     if not prod_data and isinstance(data, dict) and not data.get(product):
         # ba'zi javoblar to'g'ridan-to'g'ri davlatlar bilan keladi
-        prod_data = data if all(isinstance(v, dict) for v in data.values()) else {}
+        vals = [v for k, v in data.items() if k not in ("error", "message")]
+        if vals and all(isinstance(v, dict) for v in vals):
+            prod_data = {k: v for k, v in data.items() if k not in ("error", "message")}
 
     found = []
     for code, c_info in (prod_data or {}).items():
@@ -1633,10 +1639,23 @@ async def cb_vnum_service(callback: types.CallbackQuery):
 
     label = dict(VNUM_PRODUCTS).get(product, product.capitalize())
     if not shown:
+        if net_error:
+            text = (
+                f"⚠️ <b>5SIM serveriga ulanib bo'lmadi</b>\n\n"
+                f"<i>Xizmat: {label}</i>\n\n"
+                "Sabablari:\n"
+                "• 5SIM API kaliti noto'g'ri yoki muddati tugagan\n"
+                "• Server vaqtincha ishlamayapti\n\n"
+                "Admin <code>/fivesim</code> buyrug'i bilan holatni tekshirsin."
+            )
+        else:
+            text = (
+                f"⚠️ <b>{label}</b> uchun hozircha bo'sh raqam yo'q.\n\n"
+                "Boshqa xizmat yoki keyinroq urinib ko'ring."
+            )
         await _safe_edit(
             callback.message,
-            f"⚠️ <b>{label}</b> uchun hozircha bo'sh raqam yo'q.\n\n"
-            "Boshqa xizmat yoki keyinroq urinib ko'ring.",
+            text,
             [[InlineKeyboardButton(text="🔙 Orqaga", callback_data="vnum_back")]],
         )
         return
