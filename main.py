@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import math
 import os
@@ -230,13 +231,23 @@ _GID_COUNTER = [0]
 
 
 def _get_gid(platform: str, group: str) -> str:
-    """Guruhga qisqa ID beradi (callback_data limitiga sig'ish uchun)."""
+    """Guruhga qisqa ID beradi (callback_data limitiga sig'ish uchun).
+
+    ID guruh NOMIGA bog'lanadi — katalog yangilanganda ham o'sha guruh
+    o'sha ID ni oladi. Shu tufayli foydalanuvchining eski tugmalari
+    ishlashda davom etadi.
+    """
     slot = _GROUP_IDS.setdefault(platform, {})
     for gid, name in slot.items():
         if name == group:
             return gid
-    _GID_COUNTER[0] += 1
-    gid = f"g{_GID_COUNTER[0]}"
+    # nomdan barqaror ID (hash) — yangilanishdan keyin ham o'zgarmaydi
+    digest = hashlib.md5(f"{platform}|{group}".encode("utf-8")).hexdigest()[:4]
+    gid = f"g{digest}"
+    # juda kam uchraydigan to'qnashuvni hal qilamiz
+    if gid in slot and slot[gid] != group:
+        _GID_COUNTER[0] += 1
+        gid = f"g{digest}{_GID_COUNTER[0]}"
     slot[gid] = group
     _GROUP_ID_REV[f"{platform}|{gid}"] = group
     return gid
@@ -438,19 +449,48 @@ async def get_cached_services() -> list[dict]:
 async def reload_services() -> list[dict]:
     """Panel API'dan katalogni majburiy qayta yuklaydi (keshni chetlab o'tadi)."""
     global _SERVICES_CACHE, _SERVICES_TS
-    services = await jap_api.get_services()
+    services = await jap_api.get_services(strict=True)
     _SERVICES_CACHE = services
     _SERVICES_TS = time.time()
     _build_catalog(services)
     return services
 
 
+async def auto_refresh_loop():
+    """Fon rejimida katalogni panel bilan sinxronlab turadi.
+
+    Panelda narx/xizmat o'zgarsa, bot hech kim bosmasa ham o'zi yangilaydi.
+    Interval: SYNC_INTERVAL_MINUTES (standart 5 daqiqa).
+    """
+    global _SERVICES_CACHE, _SERVICES_TS
+    interval = max(60, int(config.SYNC_INTERVAL_MINUTES * 60))
+    await asyncio.sleep(10)  # bot to'liq ishga tushishini kutamiz
+    while True:
+        try:
+            services = await jap_api.get_services(strict=True)
+            old = {int(s.get("service", 0)): _srv_rate(s) for s in _SERVICES_CACHE}
+            new = {int(s.get("service", 0)): _srv_rate(s) for s in services}
+            changed = sum(1 for sid, r in new.items() if old.get(sid) != r)
+            added = len(set(new) - set(old))
+            removed = len(set(old) - set(new))
+            _SERVICES_CACHE = services
+            _SERVICES_TS = time.time()
+            _build_catalog(services)
+            if changed or added or removed:
+                logger.info(
+                    f"🔄 Katalog yangilandi: {len(services)} xizmat "
+                    f"(narx o'zgargan: {changed}, yangi: {added}, o'chirilgan: {removed})"
+                )
+        except Exception as e:
+            logger.warning(f"auto_refresh xato: {e}")
+        await asyncio.sleep(interval)
+
+
 def _build_catalog(services: list[dict]):
     """API'dan kelgan BARCHA xizmatlarni platforma va bo'limlar bo'yicha guruhlaydi."""
     global _BY_CAT, _PLATFORMS, _BY_PLATFORM_GROUP
-    _GROUP_IDS.clear()
-    _GROUP_ID_REV.clear()
-    _GID_COUNTER[0] = 0
+    # Eslatma: _GROUP_IDS ni TOZALAMAYMIZ — ID guruh nomidan olinadi,
+    # shuning uchun yangilanishdan keyin eski tugmalar ham ishlaydi.
     groups: dict[str, list[dict]] = {}
     tree: dict[str, dict[str, list[dict]]] = {}
     for s in services:
@@ -1312,6 +1352,71 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
     uzs_needed = data["uzs_needed"]
     user_id = callback.from_user.id
 
+    # --- NARXNI QAYTA TEKSHIRISH ---
+    # Foydalanuvchi narxni ko'rganidan keyin panel narxni o'zgartirgan bo'lishi mumkin.
+    # Panel bizdan yechadigan narx oshgan bo'lsa, eski (arzon) narxdan SOTMAYMIZ.
+    fresh = None
+    try:
+        services = await get_cached_services()
+        fresh = next(
+            (x for x in services if int(x.get("service", 0)) == int(data["service_id"])),
+            None,
+        )
+    except Exception as e:
+        logger.warning(f"narxni qayta tekshirishda xato: {e}")
+
+    if fresh is None:
+        await state.clear()
+        await callback.answer()
+        await callback.message.edit_text(
+            "⚠️ <b>Bu xizmat endi mavjud emas.</b>\n\n"
+            "Panelda o'chirilgan bo'lishi mumkin. Katalogni qaytadan oching.",
+            parse_mode="HTML",
+        )
+        return
+
+    current_rate = float(fresh.get("rate", 0) or 0)
+    current_price = calc_uzs_price(current_rate, qty)
+    if current_price != uzs_needed:
+        await state.update_data(rate=current_rate, uzs_needed=current_price)
+        if current_price == 0:
+            new_line = "🎁 <b>Endi BEPUL!</b>"
+        elif current_price > uzs_needed:
+            new_line = (
+                f"⚠️ <b>Narx oshdi:</b> {fmt_uzs(uzs_needed)} so'm → "
+                f"<b>{fmt_uzs(current_price)} so'm</b>"
+            )
+        else:
+            new_line = (
+                f"✅ <b>Narx tushdi:</b> {fmt_uzs(uzs_needed)} so'm → "
+                f"<b>{fmt_uzs(current_price)} so'm</b>"
+            )
+        ikb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [
+                    InlineKeyboardButton(
+                        text=(
+                            "✅ Yangi narxda tasdiqlash (BEPUL)"
+                            if current_price == 0
+                            else f"✅ Yangi narxda tasdiqlash ({fmt_uzs(current_price)} so'm)"
+                        ),
+                        callback_data="confirm_order",
+                    )
+                ],
+                [InlineKeyboardButton(text="❌ Bekor qilish", callback_data="cancel_order")],
+            ]
+        )
+        await callback.answer()
+        await callback.message.edit_text(
+            f"{new_line}\n\n"
+            f"📌 Xizmat: {data['service_name']}\n"
+            f"🔢 Miqdor: <b>{qty} ta</b>\n\n"
+            "<i>Panel narxi o'zgargani uchun yangilandi. Tasdiqlaysizmi?</i>",
+            reply_markup=ikb,
+            parse_mode="HTML",
+        )
+        return
+
     u = await db.get_or_create_user(user_id, callback.from_user.username, callback.from_user.full_name)
     # Bepul xizmat (0 so'm) — balans umuman tekshirilmaydi va yechilmaydi
     if uzs_needed > 0 and u["uzs_balance"] < uzs_needed:
@@ -2046,6 +2151,7 @@ async def cmd_admin(message: types.Message):
         "👥 Foydalanuvchilar va kirimlar: /users\n"
         "💰 Balans qo'shish/ayirish: <code>/addbal ID SUMMA</code>\n"
         "🔄 Xizmatlarni yangilash: /sync\n"
+        "⏱ Avtosinxronlash holati: /autosync\n"
         "🔍 API diagnostika: /diag",
         parse_mode="HTML",
     )
@@ -2086,7 +2192,35 @@ async def cmd_sync(message: types.Message, state: FSMContext):
         f"🗂 Platformalar: <b>{len(_PLATFORMS)}</b> ta\n"
         f"📁 Bo'limlar: <b>{group_count}</b> ta\n\n"
         f"📋 {cat_line}\n\n"
+        f"🔄 Avtomatik sinxronlash: <b>har {config.SYNC_INTERVAL_MINUTES:g} daqiqada</b>\n"
         "💾 Kesh <code>services_cache.json</code> ga saqlandi.",
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("autosync"))
+async def cmd_autosync(message: types.Message):
+    """Avtomatik sinxronlash holatini ko'rsatadi."""
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    if _SERVICES_TS:
+        ago = int(time.time() - _SERVICES_TS)
+        if ago < 60:
+            last = f"{ago} soniya oldin"
+        elif ago < 3600:
+            last = f"{ago // 60} daqiqa oldin"
+        else:
+            last = f"{ago // 3600} soat oldin"
+    else:
+        last = "hali yuklanmagan"
+
+    await message.answer(
+        "🔄 <b>Avtomatik sinxronlash</b>\n\n"
+        f"⏱ Interval: <b>har {config.SYNC_INTERVAL_MINUTES:g} daqiqada</b>\n"
+        f"📦 Keshdagi xizmatlar: <b>{len(_SERVICES_CACHE)}</b> ta\n"
+        f"🕐 Oxirgi yangilanish: <b>{last}</b>\n\n"
+        "<i>Panelda narx yoki xizmat o'zgarsa, bot o'zi olib keladi — "
+        "qo'lda /sync qilish shart emas.</i>",
         parse_mode="HTML",
     )
 
@@ -2332,6 +2466,11 @@ async def main():
             logger.info(f"{len(pending)} ta tugallanmagan buyurtma kuzatuvga olindi")
     except Exception as e:
         logger.warning(f"pending buyurtmalarni tiklash xato: {e}")
+    # Katalogni panel bilan fonda avtomatik sinxronlash
+    asyncio.create_task(auto_refresh_loop())
+    logger.info(
+        f"🔄 Avtomatik sinxronlash yoqildi (har {config.SYNC_INTERVAL_MINUTES:g} daqiqada)"
+    )
     logger.info(f"@{config.BOT_USERNAME} ishga tushdi!")
     await dp.start_polling(bot, skip_updates=True)
 

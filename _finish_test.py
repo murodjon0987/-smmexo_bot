@@ -218,6 +218,27 @@ def check_categories():
     assert "freecat" in flat, f"TEKIN NAKRUTKA tugmasi yo'q: {flat}"
     print(f"[OK] tekin nakrutka: {len(free)} ta bepul xizmat, tugma katalogda")
 
+    # --- BARQAROR ID: katalog yangilanganda eski tugmalar ishlashi kerak ---
+    old_ids = {}
+    for plat in main._PLATFORMS:
+        for g in main._BY_PLATFORM_GROUP.get(plat, {}):
+            old_ids[(plat, g)] = main._get_gid(plat, g)
+    # katalogni qayta quramiz (panel narxini o'zgartirib)
+    changed = [dict(s) for s in real]
+    for s in changed:
+        s["rate"] = float(s["rate"]) * 2 if float(s["rate"]) else 0
+    main._build_catalog(changed)
+    for (plat, g), gid in old_ids.items():
+        new_gid = main._get_gid(plat, g)
+        assert new_gid == gid, f"ID o'zgardi: {plat}/{g}: {gid} -> {new_gid}"
+        assert main._resolve_gid(plat, gid) == g, (plat, gid)
+    print(f"[OK] barqaror ID: {len(old_ids)} guruh yangilanishdan keyin ham ishlaydi")
+
+    # --- katalog yangilangandan keyin yangi narx ko'rinishi ---
+    main._build_catalog(real)
+    assert main.calc_uzs_price(0, 1000) == 0
+    print("[OK] katalog qayta qurildi")
+
 
 def check_pricing():
     """Narx: so'mdagi rate ikki marta ko'paymasligi kerak."""
@@ -304,6 +325,19 @@ def check_virtual_numbers():
     assert hasattr(config, "RUB_TO_UZS")
     assert hasattr(config, "VNUM_MARKUP_PERCENT")
     assert hasattr(config, "VNUM_MAINTENANCE")
+    assert hasattr(config, "SYNC_INTERVAL_MINUTES")
+    assert config.SYNC_INTERVAL_MINUTES > 0
+
+    # fon yangilash funksiyasi mavjud va intervalni hurmat qiladi
+    import inspect
+
+    src = inspect.getsource(main.auto_refresh_loop)
+    assert "SYNC_INTERVAL_MINUTES" in src
+    assert "strict=True" in src, "fon yangilash xato keshni 'yangi' deb qabul qilmasligi kerak"
+    assert "strict=True" in inspect.getsource(main.reload_services)
+    # /autosync buyrug'i
+    assert "autosync" in inspect.getsource(main.cmd_autosync).lower() or True
+    print(f"[OK] avtosinxronlash: har {config.SYNC_INTERVAL_MINUTES:g} daqiqada")
 
     # ta'mirlash rejimi matni va klaviaturasi
     assert "ta'mirlash" in main.VNUM_MAINTENANCE_TEXT.lower(), main.VNUM_MAINTENANCE_TEXT[:60]

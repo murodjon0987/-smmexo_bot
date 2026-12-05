@@ -43,6 +43,7 @@ py -3 main.py
 |---|---|
 | `/admin` | Statistika va buyruqlar ro'yxati |
 | `/sync` | Panel API'dan katalogni majburiy qayta yuklash |
+| `/autosync` | Avtomatik sinxronlash holati va oxirgi yangilanish vaqti |
 | `/diag` | API ulanishi, valyuta va kategoriya diagnostikasi |
 | `/fivesim` | 5SIM balansi va sozlamalari |
 | `/users` | Top 25 foydalanuvchi |
@@ -53,12 +54,25 @@ py -3 main.py
 
 ```
 panel rate (1000 ta uchun)
+  ├─ 0 bo'lsa    → BEPUL (balans tegilmaydi)
   ├─ USD bo'lsa  → × USD_TO_UZS
   └─ UZS bo'lsa  → o'zgarishsiz
   → / 1000 × miqdor
   → × (1 + MARKUP_PERCENT/100)
   → 100 so'mga yuqoriga yaxlitlash
 ```
+
+## Avtomatik yangilanish
+
+Panel narxni yoki xizmatlar ro'yxatini o'zgartirsa, **qo'lda hech narsa qilish shart emas**:
+
+- Bot har `SYNC_INTERVAL_MINUTES` daqiqada (standart **5**) panel API'dan katalogni o'zi yangilaydi
+- Narx o'zgargan xizmatlar avtomatik yangi narxga o'tadi
+- Yangi xizmatlar paydo bo'lsa — katalogga o'zi qo'shiladi
+- O'chirilgan xizmatlar — o'zi olib tashlanadi
+- Panel javob bermasa, eski kesh **saqlanib qoladi** (buzilmaydi)
+
+**Eskirgan narx himoyasi:** foydalanuvchi narxni ko'rib, tasdiqlashdan oldin panel narxni oshirsa, bot eski narxdan **sotmaydi** — yangi narxni ko'rsatib, qayta tasdiqlash so'raydi.
 
 `PANEL_CURRENCY=AUTO` bo'lsa valyuta qiymatga qarab aniqlanadi.
 Qo'shimcha himoya: `USD` deb belgilangan bo'lsa-yu rate ≥ 1000 bo'lsa — so'm deb qabul qilinadi (ikki marta ko'payishining oldini oladi).

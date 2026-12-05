@@ -111,16 +111,25 @@ async def get_raw_services() -> dict | list:
     return await _post({"action": "services"})
 
 
-async def get_services() -> list[dict]:
+async def get_services(strict: bool = False) -> list[dict]:
+    """Xizmatlar ro'yxati.
+
+    strict=False: API xato bersa, oxirgi saqlangan keshlan faylni qaytaradi.
+    strict=True : xato bo'lsa yuqoriga uzatadi (fon yangilash uchun — 
+                  eski ma'lumotni "yangi" deb hisoblamaslik kerak).
+    """
     try:
         res = await _post({"action": "services"})
         if isinstance(res, dict) and res.get("error"):
             raise RuntimeError(f"Panel API xatosi: {res['error']}")
         services = _normalize_services(res)
-        if services:
-            _save_cache(services)
+        if not services:
+            raise RuntimeError("Panel bo'sh ro'yxat qaytardi")
+        _save_cache(services)
         return services
     except Exception:
+        if strict:
+            raise
         # API javob bermasa, oxirgi muvaffaqiyatli yuklangan katalogni ishlatamiz
         cached = _load_cache()
         if cached:

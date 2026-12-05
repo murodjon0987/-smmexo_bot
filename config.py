@@ -25,6 +25,10 @@ USD_TO_UZS = float(os.getenv("USD_TO_UZS", "12800"))
 # Panel API narxi valyutasi: USD (standart SMM panel) yoki UZS.
 # AUTO ham mumkin, lekin ba'zi qimmat xizmatlarda xato aniqlashi mumkin.
 PANEL_CURRENCY = os.getenv("PANEL_CURRENCY", "AUTO").strip().upper()
+
+# Katalogni panel bilan avtomatik sinxronlash davri (daqiqada).
+# Panelda narx yoki xizmat o'zgarsa, bot o'zi yangilab oladi — qo'lda /sync shart emas.
+SYNC_INTERVAL_MINUTES = float(os.getenv("SYNC_INTERVAL_MINUTES", "5"))
 FIVESIM_API_KEY = os.getenv("FIVESIM_API_KEY", "").strip()
 FIVESIM_BASE_URL = os.getenv("FIVESIM_BASE_URL", "https://5sim.net/v1").strip()
 # 5SIM narxlari RUB (rubl)da keladi — so'mga aylantirish uchun kurs
