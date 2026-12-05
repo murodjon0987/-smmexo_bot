@@ -9,7 +9,7 @@ BOT_USERNAME = os.getenv("BOT_USERNAME", "smmexo_bot").strip().lstrip("@")
 _raw_admins = os.getenv("ADMIN_IDS", "")
 ADMIN_IDS = {int(x.strip()) for x in _raw_admins.split(",") if x.strip().isdigit()}
 
-JAP_API_URL = os.getenv("JAP_API_URL", "https://justanotherpanel.com/api/v2").strip()
+JAP_API_URL = os.getenv("JAP_API_URL", "").strip()
 JAP_API_KEY = os.getenv("JAP_API_KEY", "").strip()
 
 CARD_1_BANK = os.getenv("CARD_1_BANK", "Uzum Bank").strip()
@@ -22,6 +22,10 @@ CARD_2_OWNER = os.getenv("CARD_2_OWNER", CARD_1_OWNER).strip()
 
 MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "70"))
 USD_TO_UZS = float(os.getenv("USD_TO_UZS", "12800"))
+# Panel API narxi valyutasi: USD (standart SMM panel) yoki UZS.
+# AUTO ham mumkin, lekin ba'zi qimmat xizmatlarda xato aniqlashi mumkin.
+PANEL_CURRENCY = os.getenv("PANEL_CURRENCY", "USD").strip().upper()
 FIVESIM_API_KEY = os.getenv("FIVESIM_API_KEY", "").strip()
+FIVESIM_BASE_URL = os.getenv("FIVESIM_BASE_URL", "https://5sim.net/v1").strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 PORT = int(os.getenv("PORT", "10000"))

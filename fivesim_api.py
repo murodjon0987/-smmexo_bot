@@ -1,7 +1,7 @@
 import aiohttp
 import config
 
-BASE_URL = "https://5sim.net/v1"
+BASE_URL = (config.FIVESIM_BASE_URL or "https://5sim.net/v1").rstrip("/")
 
 
 async def get_prices(product: str) -> dict:

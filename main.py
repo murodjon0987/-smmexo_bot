@@ -19,10 +19,6 @@ import config
 import database as db
 import jap_api
 import fivesim_api
-import services_catalog
-
-if not config.BOT_TOKEN:
-    raise ValueError("BOT_TOKEN topilmadi! .env faylini tekshiring.")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,11 +30,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-bot = Bot(token=config.BOT_TOKEN)
+bot = Bot(token=config.BOT_TOKEN) if config.BOT_TOKEN else None
 dp = Dispatcher()
 
 _SERVICES_CACHE: list[dict] = []
 _SERVICES_TS: float = 0.0
+_CATS: list[str] = []
+_BY_CAT: dict[str, list[dict]] = {}
+
+CATS_PER_PAGE = 10
+SERVICES_PER_PAGE = 8
 
 
 class OrderStates(StatesGroup):
@@ -78,7 +79,58 @@ async def get_cached_services() -> list[dict]:
     if not _SERVICES_CACHE or (time.time() - _SERVICES_TS > 600):
         _SERVICES_CACHE = await jap_api.get_services()
         _SERVICES_TS = time.time()
+        _build_catalog(_SERVICES_CACHE)
     return _SERVICES_CACHE
+
+
+async def reload_services() -> list[dict]:
+    """Panel API'dan katalogni majburiy qayta yuklaydi (keshni chetlab o'tadi)."""
+    global _SERVICES_CACHE, _SERVICES_TS
+    services = await jap_api.get_services()
+    _SERVICES_CACHE = services
+    _SERVICES_TS = time.time()
+    _build_catalog(services)
+    return services
+
+
+def _build_catalog(services: list[dict]):
+    """API'dan kelgan BARCHA xizmatlarni kategoriyalar bo'yicha guruhlaydi."""
+    global _CATS, _BY_CAT
+    groups: dict[str, list[dict]] = {}
+    for s in services:
+        try:
+            sid = int(s.get("service", 0))
+        except (TypeError, ValueError):
+            continue
+        if not sid:
+            continue
+        cat = str(s.get("category") or "Boshqa xizmatlar").strip() or "Boshqa xizmatlar"
+        groups.setdefault(cat, []).append(s)
+    for items in groups.values():
+        items.sort(key=_srv_rate)
+    _BY_CAT = groups
+    _CATS = sorted(groups.keys(), key=lambda x: x.lower())
+    return _CATS
+
+
+def _srv_rate(s: dict) -> float:
+    try:
+        return float(s.get("rate", 0) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _trim(text: str, limit: int = 60) -> str:
+    """Telegram tugma matni 64 baytdan oshmasligi uchun bayt bo'yicha qisqartiradi."""
+    text = " ".join(str(text).split())
+    if len(text.encode("utf-8")) <= limit:
+        return text
+    out = ""
+    for ch in text:
+        if len((out + ch).encode("utf-8")) > limit - 1:
+            break
+        out += ch
+    return out.rstrip() + "…"
 
 
 def translate_service_name(name: str) -> str:
@@ -127,13 +179,22 @@ def translate_service_name(name: str) -> str:
 
 
 def calc_uzs_price(rate_per_1000: float, quantity: int) -> int:
-    if rate_per_1000 > 50:
-        uzs_cost = (rate_per_1000 / 1000.0) * quantity
-        uzs_with_markup = uzs_cost * (1.0 + config.MARKUP_PERCENT / 100.0)
-        return max(100, int(math.ceil(uzs_with_markup / 100.0) * 100))
-    usd_cost = (rate_per_1000 / 1000.0) * quantity
-    usd_with_markup = usd_cost * (1.0 + config.MARKUP_PERCENT / 100.0)
-    return max(100, int(math.ceil(usd_with_markup * config.USD_TO_UZS / 100.0) * 100))
+    """Panel narxini so'mga aylantiradi va MARKUP_PERCENT ustama qo'shadi.
+
+    PANEL_CURRENCY:
+      - "USD"  -> rate dollar, USD_TO_UZS ga ko'paytiriladi
+      - "UZS"  -> rate allaqachon so'mda
+      - "AUTO" -> rate < 100 bo'lsa USD, aks holda UZS deb qabul qiladi
+    """
+    rate = float(rate_per_1000 or 0)
+    currency = config.PANEL_CURRENCY
+    if currency == "AUTO":
+        currency = "USD" if rate < 100 else "UZS"
+    if currency == "USD":
+        rate *= config.USD_TO_UZS
+    uzs_cost = (rate / 1000.0) * quantity
+    uzs_with_markup = uzs_cost * (1.0 + config.MARKUP_PERCENT / 100.0)
+    return max(100, int(math.ceil(uzs_with_markup / 100.0) * 100))
 
 
 def fmt_uzs(amount: int) -> str:
@@ -277,7 +338,7 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     username = f"@{message.from_user.username}" if message.from_user.username else message.from_user.full_name
 
-    pay_id = await db.create_receipt_payment(user_id, 0)
+    pay_id = await db.create_topup(user_id, 0)
     await state.clear()
 
     await message.answer(
@@ -338,11 +399,14 @@ async def step_admin_enter_amount(message: types.Message, state: FSMContext):
     pay_id = data.get("pay_id")
     await state.clear()
 
-    res = await db.approve_receipt_payment(pay_id, custom_amount=amount_uzs)
-    if not res:
+    # Atomik: status 'pending' -> 'approved' + balansga qo'shish.
+    # Bir chek ikki marta tasdiqlansa ham balans ikki marta qo'shilmaydi.
+    approved = await db.approve_topup(pay_id, amount_uzs)
+    if not approved:
         await message.answer("⚠️ Bu chek allaqachon ko'rib chiqilgan.")
         return
-    user_id, credited = res
+    user_id = approved["user_id"]
+    credited = amount_uzs
     await message.answer(
         f"✅ Chek #{pay_id} tasdiqlandi! Foydalanuvchi (<code>{user_id}</code>) balansiga <b>+{fmt_uzs(credited)} so'm</b> tushdi.",
         parse_mode="HTML",
@@ -364,10 +428,11 @@ async def cb_admin_reject_pay(callback: types.CallbackQuery):
         await callback.answer("⛔ Ruxsat yo'q.", show_alert=True)
         return
     pay_id = int(callback.data.split(":", 1)[1])
-    user_id = await db.reject_receipt_payment(pay_id)
-    if not user_id:
+    topup = await db.get_topup(pay_id)
+    if not topup or not await db.set_topup_status(pay_id, "rejected"):
         await callback.answer("Bu chek allaqachon ko'rib chiqilgan.", show_alert=True)
         return
+    user_id = topup["user_id"]
     await callback.answer("❌ Rad etildi!")
     try:
         await callback.message.edit_caption(
@@ -389,6 +454,67 @@ async def cb_admin_reject_pay(callback: types.CallbackQuery):
 
 # --- BUYURTMA BERISH ---
 
+def _categories_view(page: int):
+    total = len(_CATS)
+    pages = max(1, math.ceil(total / CATS_PER_PAGE))
+    page = max(0, min(page, pages - 1))
+    start = page * CATS_PER_PAGE
+    rows = []
+    for idx in range(start, min(start + CATS_PER_PAGE, total)):
+        cat = _CATS[idx]
+        count = len(_BY_CAT.get(cat, []))
+        rows.append([
+            InlineKeyboardButton(
+                text=_trim(f"{cat} ({count})", 60),
+                callback_data=f"cat:{idx}",
+            )
+        ])
+    nav = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text="⬅️ Oldingi", callback_data=f"catpage:{page-1}"))
+    if page < pages - 1:
+        nav.append(InlineKeyboardButton(text="Keyingi ➡️", callback_data=f"catpage:{page+1}"))
+    if nav:
+        rows.append(nav)
+    text = (
+        "🗂 <b>Xizmatlar katalogi</b>\n\n"
+        f"Jami kategoriyalar: <b>{total}</b> ta\n"
+        f"Sahifa: <b>{page+1}/{pages}</b>\n\n"
+        "Kerakli kategoriyani tanlang 👇"
+    )
+    return text, InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def _send_categories(target, page: int = 0, edit: bool = False):
+    try:
+        services = await get_cached_services()
+    except Exception as e:
+        logger.exception(f"Services fetch error: {e}")
+        msg = "⚠️ Xizmatlarni yuklashda xatolik. Birozdan so'ng qayta urinib ko'ring."
+        if edit:
+            await target.edit_text(msg)
+        else:
+            await target.answer(msg)
+        return
+    if not _CATS:
+        _build_catalog(services)
+    if not _CATS:
+        msg = "⚠️ Hozircha xizmatlar topilmadi."
+        if edit:
+            await target.edit_text(msg)
+        else:
+            await target.answer(msg)
+        return
+    text, ikb = _categories_view(page)
+    if edit:
+        try:
+            await target.edit_text(text, reply_markup=ikb, parse_mode="HTML")
+            return
+        except Exception:
+            pass
+    await target.answer(text, reply_markup=ikb, parse_mode="HTML")
+
+
 @dp.message(F.text == "🛒 Buyurtma berish")
 async def btn_order(message: types.Message, state: FSMContext):
     await state.clear()
@@ -399,374 +525,74 @@ async def btn_order(message: types.Message, state: FSMContext):
             parse_mode="HTML",
         )
         return
-    ikb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="📱 Telegram", callback_data="plat:Telegram"),
-                InlineKeyboardButton(text="📸 Instagram", callback_data="plat:Instagram"),
-            ],
-            [
-                InlineKeyboardButton(text="🎵 TikTok", callback_data="plat:TikTok"),
-                InlineKeyboardButton(text="▶️ YouTube", callback_data="plat:YouTube"),
-            ],
-        ]
-    )
-    await message.answer("🌐 <b>Ijtimoiy tarmoqni tanlang:</b>", reply_markup=ikb, parse_mode="HTML")
+    await _send_categories(message, 0)
 
 
-@dp.callback_query(F.data == "back_to_plats")
-async def cb_back_to_plats(callback: types.CallbackQuery):
-    ikb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="📱 Telegram", callback_data="plat:Telegram"),
-                InlineKeyboardButton(text="📸 Instagram", callback_data="plat:Instagram"),
-            ],
-            [
-                InlineKeyboardButton(text="🎵 TikTok", callback_data="plat:TikTok"),
-                InlineKeyboardButton(text="▶️ YouTube", callback_data="plat:YouTube"),
-            ],
-        ]
-    )
-    await callback.message.edit_text("🌐 <b>Ijtimoiy tarmoqni tanlang:</b>", reply_markup=ikb, parse_mode="HTML")
+@dp.callback_query(F.data.startswith("catpage:"))
+async def cb_cat_page(callback: types.CallbackQuery):
+    page = int(callback.data.split(":", 1)[1])
+    await _send_categories(callback.message, page, edit=True)
     await callback.answer()
 
 
-@dp.callback_query(F.data.startswith("plat:"))
-async def cb_platform(callback: types.CallbackQuery):
-    plat = callback.data.split(":", 1)[1]
-    layk_label = "❤️ Reaksiya" if plat == "Telegram" else "❤️ Layk"
-    rows = [
-        [
-            InlineKeyboardButton(text="👥 Obunachi", callback_data=f"sub:{plat}:obuna"),
-            InlineKeyboardButton(text="👁 Ko'rish (Prasmotr)", callback_data=f"sub:{plat}:korish"),
-        ],
-        [
-            InlineKeyboardButton(text=layk_label, callback_data=f"sub:{plat}:layk"),
-            InlineKeyboardButton(text="💬 Izoh", callback_data=f"sub:{plat}:izoh"),
-        ],
-    ]
-    extra_btns = []
-    if (plat, "hikoya", "cheap") in services_catalog.CURATED_SERVICES:
-        extra_btns.append(InlineKeyboardButton(text="📖 Hikoya ko'rish", callback_data=f"sub:{plat}:hikoya"))
-    if (plat, "avto", "cheap") in services_catalog.CURATED_SERVICES:
-        extra_btns.append(InlineKeyboardButton(text="👀 Avto ko'rishlar", callback_data=f"sub:{plat}:avto"))
-    if (plat, "saqlash", "cheap") in services_catalog.CURATED_SERVICES:
-        extra_btns.append(InlineKeyboardButton(text="💾 Saqlash", callback_data=f"sub:{plat}:saqlash"))
-    if (plat, "ovoz", "cheap") in services_catalog.CURATED_SERVICES:
-        extra_btns.append(InlineKeyboardButton(text="📊 Ovoz berish", callback_data=f"sub:{plat}:ovoz"))
-    if (plat, "watchtime", "cheap") in services_catalog.CURATED_SERVICES:
-        extra_btns.append(InlineKeyboardButton(text="⏳ Watchtime (4000 soat)", callback_data=f"sub:{plat}:watchtime"))
-    if (plat, "live", "cheap") in services_catalog.CURATED_SERVICES:
-        extra_btns.append(InlineKeyboardButton(text="📺 Jonli efir (Live)", callback_data=f"sub:{plat}:live"))
-    for i in range(0, len(extra_btns), 2):
-        rows.append(extra_btns[i : i + 2])
-    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data="back_to_plats")])
-
-    await callback.message.edit_text(
-        f"🌐 <b>{plat}</b>\n\nQaysi xizmat turi kerak?",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-        parse_mode="HTML",
-    )
-    await callback.answer()
-
-
-@dp.callback_query(F.data.startswith("sub:"))
-async def cb_subcat(callback: types.CallbackQuery):
-    _, plat, sub = callback.data.split(":", 2)
-    refill_list = services_catalog.CURATED_SERVICES.get((plat, sub, "refill"), [])
-    cheap_list = services_catalog.CURATED_SERVICES.get((plat, sub, "cheap"), [])
-    import re as _re
-    max_items = 20 if (plat == "Telegram" and sub == "layk") else 10
-    combined = []
-    seen_ids = set()
-    cheap_limit = len(cheap_list) if (plat == "Telegram" and sub == "layk") else 1
-    for idx, s in enumerate(cheap_list[:cheap_limit]):
-        item = dict(s)
-        item["_tag"] = "🔥 Garantsiz"
-        if idx == 0:
-            item["_is_cheapest"] = True
-        combined.append(item)
-        seen_ids.add(str(s.get("service")))
-
-    for s in refill_list:
-        sid = str(s.get("service"))
-        if sid in seen_ids:
-            continue
-        seen_ids.add(sid)
-        item = dict(s)
-        item["_tag"] = "✅ Garant"
-        combined.append(item)
-        if len(combined) >= max_items:
-            break
-
-    if len(combined) < max_items:
-        for s in cheap_list[cheap_limit:]:
-            sid = str(s.get("service"))
-            if sid in seen_ids:
-                continue
-            seen_ids.add(sid)
-            item = dict(s)
-            item["_tag"] = "🔥 Garantsiz"
-            combined.append(item)
-            if len(combined) >= max_items:
-                break
-
-    combined.sort(key=lambda x: float(x.get("rate", 999)))
-    top = combined
-
-    if not top:
-        await callback.answer("Xizmatlar yuklanmoqda...")
-        try:
-            services = await get_cached_services()
-        except Exception:
-            await callback.message.edit_text("⚠️ Xizmatlarni yuklashda xatolik.")
-            return
-        sub_keywords = {
-            "obuna": ("follower", "subscriber", "member"),
-            "korish": ("view", "watch"),
-            "layk": ("like", "reaction"),
-            "izoh": ("comment", "share", "repost"),
-        }
-        kws = sub_keywords.get(sub, ("follower",))
-        filtered = [
-            s for s in services
-            if plat.lower() in (str(s.get("name", "")) + " " + str(s.get("category", ""))).lower()
-            and any(k in (str(s.get("name", "")) + " " + str(s.get("category", ""))).lower() for k in kws)
-        ]
-        filtered.sort(key=lambda x: float(x.get("rate", 999)))
-        top = filtered[:10]
-    else:
-        await callback.answer()
-
-    if not top:
-        await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi.")
+@dp.callback_query(F.data.startswith("cat:"))
+async def cb_category(callback: types.CallbackQuery):
+    parts = callback.data.split(":")
+    idx = int(parts[1])
+    page = int(parts[2]) if len(parts) > 2 else 0
+    if idx < 0 or idx >= len(_CATS):
+        await callback.answer("Kategoriya topilmadi, qaytadan oching.", show_alert=True)
+        return
+    cat = _CATS[idx]
+    services = _BY_CAT.get(cat, [])
+    if not services:
+        await callback.answer("Bu kategoriyada xizmat yo'q.", show_alert=True)
         return
 
-    def _format_btn_label(s_item: dict, uzs_1k: int) -> str:
-        raw_n = str(s_item.get("name", ""))
-        low = raw_n.lower()
-
-        if plat == "Telegram" and sub == "layk":
-            if "ijobiy" in low or "positive" in low:
-                return f"Ijobiy Reaksiya (❤️🥰👏👍🤩) - {fmt_uzs(uzs_1k)} so'm"
-            if "salbiy" in low or "negative" in low:
-                return f"Salbiy Reaksiya (🤮😡😢👎) - {fmt_uzs(uzs_1k)} so'm"
-            if "aralash" in low or "mix" in low:
-                return f"Aralash Reaksiya (🎭) - {fmt_uzs(uzs_1k)} so'm"
-            m_em = _re.findall(r"(?:❤️|👍|👎|🔥|🥰|👏|🤩|😡|😢|🤮|💩|🙏|👌|🕊|🤡|🥱|🥴|😍|🐳|💔|🤣|😭|🎉|⚡)", raw_n)
-            if m_em:
-                em_str = "".join(dict.fromkeys(m_em))
-                return f"Reaksiya ({em_str}) - {fmt_uzs(uzs_1k)} so'm"
-
-        is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
-        # Kafolat muddatini ajratib olish
-        m_days = _re.search(r"(\d+)\s*(?:kun|d\b|days?)", low)
-        if "umrbod" in low or "lifetime" in low:
-            garant_str = "♻️Umrbod"
-        elif m_days:
-            garant_str = f"♻️{m_days.group(1)} Kun"
-        elif is_refill:
-            garant_str = "♻️Garant"
-        elif s_item.get("_is_cheapest"):
-            garant_str = "🔥Arzon"
-        else:
-            garant_str = "⚡Kafolatsiz"
-
-        sub_names = {
-            "obuna": "Obunachi",
-            "korish": "Ko'rishlar",
-            "layk": "Reaksiya" if plat == "Telegram" else "Layk",
-            "izoh": "Izoh",
-            "hikoya": "Hikoya ko'rish",
-            "avto": "Avto ko'rish",
-            "saqlash": "Saqlash",
-            "ovoz": "Ovoz berish",
-            "watchtime": "Watchtime",
-            "live": "Jonli efir",
-        }
-        base = sub_names.get(sub, "Xizmat")
-        if "premium" in low:
-            base = "🌟Premium"
-        elif "hq" in low:
-            base = f"💎HQ {base}"
-        elif "jonli" in low or "real" in low:
-            base = f"🔥Jonli {base}"
-        elif is_refill:
-            base = f"🔑{base}"
-        else:
-            base = f"🔥{base}"
-
-        return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
+    pages = max(1, math.ceil(len(services) / SERVICES_PER_PAGE))
+    page = max(0, min(page, pages - 1))
+    start = page * SERVICES_PER_PAGE
+    chunk = services[start:start + SERVICES_PER_PAGE]
 
     rows = []
-    seen_labels = set()
-    for s in top:
-        sid = s["service"]
-        rate = float(s.get("rate", 0))
-        uzs_1k = calc_uzs_price(rate, 1000)
-        lbl = _format_btn_label(s, uzs_1k)
-        lbl_key = lbl.rsplit(" - ", 1)[0]
-        if lbl_key in seen_labels:
-            continue
-        seen_labels.add(lbl_key)
-        rows.append([InlineKeyboardButton(text=lbl, callback_data=f"srv:{sid}")])
-    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
+    for s in chunk:
+        sid = int(s.get("service", 0))
+        name = translate_service_name(str(s.get("name", "Xizmat")))
+        price = calc_uzs_price(_srv_rate(s), 1000)
+        label = f"{_trim(name, 40)} — {fmt_uzs(price)} so'm"
+        rows.append([InlineKeyboardButton(text=_trim(label, 62), callback_data=f"srv:{sid}")])
 
+    nav = []
+    if page > 0:
+        nav.append(InlineKeyboardButton(text="⬅️", callback_data=f"cat:{idx}:{page-1}"))
+    if page < pages - 1:
+        nav.append(InlineKeyboardButton(text="➡️", callback_data=f"cat:{idx}:{page+1}"))
+    if nav:
+        rows.append(nav)
+    rows.append([InlineKeyboardButton(text="🔙 Kategoriyalar", callback_data="catpage:0")])
+
+    text = (
+        f"📂 <b>{cat}</b>\n\n"
+        f"Xizmatlar: <b>{len(services)}</b> ta · Sahifa: <b>{page+1}/{pages}</b>\n"
+        "Narxlar 1 000 ta uchun ko'rsatilgan. Xizmatni tanlang 👇"
+    )
     try:
-        await callback.message.edit_text(
-            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-            parse_mode="HTML",
-        )
+        await callback.message.edit_text(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows), parse_mode="HTML")
     except Exception:
-        await callback.message.answer(
-            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-            parse_mode="HTML",
-        )
+        await callback.message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows), parse_mode="HTML")
+    await callback.answer()
 
-
-@dp.callback_query(F.data.startswith("tier:"))
-async def cb_tier(callback: types.CallbackQuery):
-    parts = callback.data.split(":")
-    plat = parts[1]
-    sub = parts[2] if len(parts) > 3 else "obuna"
-    tier = parts[3] if len(parts) > 3 else parts[2]
-    curated = services_catalog.CURATED_SERVICES.get((plat, sub, tier))
-    if curated:
-        top = curated
-        await callback.answer()
-    else:
-        await callback.answer("⏳ Xizmatlar yuklanmoqda...")
-        try:
-            services = await get_cached_services()
-        except Exception as e:
-            logger.exception(f"JAP services fetch error: {e}")
-            await callback.message.edit_text("⚠️ Xizmatlarni yuklashda xatolik. Render'da JAP_API_KEY kiritilganini tekshiring.")
-            return
-
-        sub_keywords = {
-            "obuna": ("follower", "subscriber", "member"),
-            "korish": ("view", "watch"),
-            "layk": ("like", "reaction"),
-            "izoh": ("comment", "share", "repost"),
-        }
-        kws = sub_keywords.get(sub, ("follower",))
-
-        filtered = []
-        for s in services:
-            name = str(s.get("name", ""))
-            cat = str(s.get("category", ""))
-            hay = (name + " " + cat).lower()
-            if plat.lower() not in hay:
-                continue
-            if not any(k in hay for k in kws):
-                continue
-            has_refill = bool(s.get("refill")) or "refill" in name.lower()
-            if tier == "refill" and not has_refill:
-                continue
-            if tier == "cheap" and has_refill:
-                continue
-            filtered.append(s)
-
-        filtered.sort(key=lambda x: float(x.get("rate", 999)))
-        top = filtered[:10]
-        if not top:
-            await callback.message.edit_text("Bu bo'limda hozircha xizmat topilmadi. Boshqa turini tanlab ko'ring.")
-            return
-
-    def _format_btn_label(s_item: dict, uzs_1k: int) -> str:
-        raw_n = str(s_item.get("name", ""))
-        low = raw_n.lower()
-
-        if plat == "Telegram" and sub == "layk":
-            if "ijobiy" in low or "positive" in low:
-                return f"Ijobiy Reaksiya (❤️🥰👏👍🤩) - {fmt_uzs(uzs_1k)} so'm"
-            if "salbiy" in low or "negative" in low:
-                return f"Salbiy Reaksiya (🤮😡😢👎) - {fmt_uzs(uzs_1k)} so'm"
-            if "aralash" in low or "mix" in low:
-                return f"Aralash Reaksiya (🎭) - {fmt_uzs(uzs_1k)} so'm"
-            m_em = _re.findall(r"(?:❤️|👍|👎|🔥|🥰|👏|🤩|😡|😢|🤮|💩|🙏|👌|🕊|🤡|🥱|🥴|😍|🐳|💔|🤣|😭|🎉|⚡)", raw_n)
-            if m_em:
-                em_str = "".join(dict.fromkeys(m_em))
-                return f"Reaksiya ({em_str}) - {fmt_uzs(uzs_1k)} so'm"
-
-        is_refill = s_item.get("_tag", "").startswith("✅") or ("kafolat" in low and "kafolatsiz" not in low) or "tushmaydi" in low
-        # Kafolat muddatini ajratib olish
-        m_days = _re.search(r"(\d+)\s*(?:kun|d\b|days?)", low)
-        if "umrbod" in low or "lifetime" in low:
-            garant_str = "♻️Umrbod"
-        elif m_days:
-            garant_str = f"♻️{m_days.group(1)} Kun"
-        elif is_refill:
-            garant_str = "♻️Garant"
-        elif s_item.get("_is_cheapest"):
-            garant_str = "🔥Arzon"
-        else:
-            garant_str = "⚡Kafolatsiz"
-
-        sub_names = {
-            "obuna": "Obunachi",
-            "korish": "Ko'rishlar",
-            "layk": "Reaksiya" if plat == "Telegram" else "Layk",
-            "izoh": "Izoh",
-            "hikoya": "Hikoya ko'rish",
-            "avto": "Avto ko'rish",
-            "saqlash": "Saqlash",
-            "ovoz": "Ovoz berish",
-            "watchtime": "Watchtime",
-            "live": "Jonli efir",
-        }
-        base = sub_names.get(sub, "Xizmat")
-        if "premium" in low:
-            base = "🌟Premium"
-        elif "hq" in low:
-            base = f"💎HQ {base}"
-        elif "jonli" in low or "real" in low:
-            base = f"🔥Jonli {base}"
-        elif is_refill:
-            base = f"🔑{base}"
-        else:
-            base = f"🔥{base}"
-
-        return f"{base} ({garant_str}) - {fmt_uzs(uzs_1k)} so'm"
-
-    rows = []
-    seen_labels = set()
-    for s in top:
-        sid = s["service"]
-        rate = float(s.get("rate", 0))
-        uzs_1k = calc_uzs_price(rate, 1000)
-        lbl = _format_btn_label(s, uzs_1k)
-        lbl_key = lbl.rsplit(" - ", 1)[0]
-        if lbl_key in seen_labels:
-            continue
-        seen_labels.add(lbl_key)
-        rows.append([InlineKeyboardButton(text=lbl, callback_data=f"srv:{sid}")])
-    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data=f"plat:{plat}")])
-
-    try:
-        await callback.message.edit_text(
-            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-            parse_mode="HTML",
-        )
-    except Exception:
-        await callback.message.answer(
-            f"✅ <b>{plat}</b> — o'zingizga kerakli xizmatni tanlang (1 000 ta narxi):",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-            parse_mode="HTML",
-        )
 
 
 @dp.callback_query(F.data.startswith("srv:"))
 async def cb_service(callback: types.CallbackQuery, state: FSMContext):
     sid = int(callback.data.split(":", 1)[1])
-    srv = services_catalog.find_curated_service(sid)
-    if not srv:
+    srv = None
+    try:
         services = await get_cached_services()
         srv = next((x for x in services if int(x.get("service", 0)) == sid), None)
+    except Exception as e:
+        logger.exception(f"Service lookup error: {e}")
     if not srv:
         await callback.answer("Xizmat topilmadi.", show_alert=True)
         return
@@ -874,16 +700,19 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
         )
         return
 
-    if not await db.deduct_uzs(user_id, uzs_needed):
+    if not await db.deduct_balance(user_id, uzs_needed):
         await state.clear()
         await callback.answer("❌ Balans yetarli emas.", show_alert=True)
         return
 
     await callback.answer("⏳ Buyurtma yuborilmoqda...")
+    jap_order_id = None
     try:
         res = await jap_api.add_order(data["service_id"], data["link"], qty)
-        jap_order_id = int(res.get("order", 0))
-        await db.save_order(
+        if not isinstance(res, dict) or res.get("error") or not res.get("order"):
+            raise RuntimeError(f"JAP add_order javobi xato: {res}")
+        jap_order_id = int(res["order"])
+        await db.create_order(
             user_id,
             jap_order_id,
             data["service_id"],
@@ -892,21 +721,29 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
             qty,
             uzs_needed,
         )
-        await state.clear()
-        asyncio.create_task(_watch_order_completion(jap_order_id, user_id, data["service_name"], qty, uzs_needed))
-        await callback.message.edit_text(
-            f"✅ <b>Buyurtma qabul qilindi!</b>\n\n"
-            f"🆔 Buyurtma ID: <code>{jap_order_id}</code>\n"
-            f"🔢 Miqdor: <b>{qty} ta</b>\n"
-            f"💰 Yechilgan summa: <b>{fmt_uzs(uzs_needed)} so'm</b>\n\n"
-            "⏳ Bajarilishi bilan sizga xabar beramiz!",
-            parse_mode="HTML",
-        )
     except Exception as e:
         logger.exception(f"JAP add_order error: {e}")
-        await db.credit_uzs(user_id, uzs_needed)
+        await db.add_balance(user_id, uzs_needed)
         await state.clear()
-        await callback.message.edit_text("⚠️ Buyurtma yuborishda xatolik yuz berdi, balansingiz qaytarildi.")
+        extra = ""
+        if jap_order_id:
+            extra = f"\n⚠️ Panel buyurtma ID: <code>{jap_order_id}</code> — adminga xabar bering."
+        await callback.message.edit_text(
+            "⚠️ Buyurtma yuborishda xatolik yuz berdi, balansingiz qaytarildi." + extra,
+            parse_mode="HTML",
+        )
+        return
+
+    await state.clear()
+    asyncio.create_task(_watch_order_completion(jap_order_id, user_id, data["service_name"], qty, uzs_needed))
+    await callback.message.edit_text(
+        f"✅ <b>Buyurtma qabul qilindi!</b>\n\n"
+        f"🆔 Buyurtma ID: <code>{jap_order_id}</code>\n"
+        f"🔢 Miqdor: <b>{qty} ta</b>\n"
+        f"💰 Yechilgan summa: <b>{fmt_uzs(uzs_needed)} so'm</b>\n\n"
+        "⏳ Bajarilishi bilan sizga xabar beramiz!",
+        parse_mode="HTML",
+    )
 
 
 @dp.message(F.text == "📦 Buyurtmalarim")
@@ -1094,7 +931,11 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
 
     order_id = res["id"]
     phone = res.get("phone", "")
-    await db.deduct_balance(user_id, uzs_price)
+    if not await db.deduct_balance(user_id, uzs_price):
+        # Balans shu orada o'zgargan bo'lishi mumkin — raqamni bekor qilamiz
+        await fivesim_api.cancel_order(order_id)
+        await callback.answer("❌ Balans yetarli emas!", show_alert=True)
+        return
 
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -1177,9 +1018,97 @@ async def cmd_admin(message: types.Message):
         f"💵 JAP Panel balansi: <b>{jap_bal}</b>\n\n"
         "📢 Barchaga xabar yuborish: /rassilka\n"
         "👥 Foydalanuvchilar va kirimlar: /users\n"
-        "💰 Balans qo'shish/ayirish: <code>/addbal ID SUMMA</code>",
+        "💰 Balans qo'shish/ayirish: <code>/addbal ID SUMMA</code>\n"
+        "🔄 Xizmatlarni yangilash: /sync\n"
+        "🔍 API diagnostika: /diag",
         parse_mode="HTML",
     )
+
+
+@dp.message(Command("sync"))
+async def cmd_sync(message: types.Message, state: FSMContext):
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    await state.clear()
+    status_msg = await message.answer("⏳ Panel API'dan barcha xizmatlar yuklanmoqda...")
+    try:
+        services = await reload_services()
+    except Exception as e:
+        logger.exception(f"sync error: {e}")
+        await status_msg.edit_text(
+            "⚠️ <b>Xizmatlarni yuklab bo'lmadi.</b>\n\n"
+            f"<code>{e}</code>\n\n"
+            "JAP_API_URL va JAP_API_KEY ni tekshiring.",
+            parse_mode="HTML",
+        )
+        return
+    if not services:
+        await status_msg.edit_text(
+            "⚠️ API <b>0 ta</b> xizmat qaytardi.\n"
+            "Panel API manzili/kaliti yoki javob formati noto'g'ri bo'lishi mumkin.",
+            parse_mode="HTML",
+        )
+        return
+    await status_msg.edit_text(
+        f"✅ <b>Katalog yangilandi!</b>\n\n"
+        f"📦 Xizmatlar: <b>{len(services)}</b> ta\n"
+        f"🗂 Kategoriyalar: <b>{len(_CATS)}</b> ta\n\n"
+        "💾 Kesh <code>services_cache.json</code> ga saqlandi.",
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("diag"))
+async def cmd_diag(message: types.Message, state: FSMContext):
+    """API ulanishini va javob formatini tekshiradi (kalitni ko'rsatmaydi)."""
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    await state.clear()
+    from urllib.parse import urlparse
+
+    host = urlparse(config.JAP_API_URL).netloc or "(bo'sh)"
+    lines = [
+        "🔍 <b>API diagnostika</b>\n",
+        f"🌐 Manzil: <code>{host}</code>",
+        f"🔑 Kalit: {'bor ✅' if config.JAP_API_KEY else 'yo`q ❌'}",
+        f"💱 PANEL_CURRENCY: <b>{config.PANEL_CURRENCY}</b>",
+        f"📈 MARKUP_PERCENT: <b>{config.MARKUP_PERCENT}</b>",
+        f"💵 USD_TO_UZS: <b>{config.USD_TO_UZS}</b>\n",
+    ]
+    try:
+        raw = await jap_api.get_raw_services()
+        if isinstance(raw, dict):
+            lines.append(f"📦 Javob turi: <b>dict</b> ({len(raw)} kalit)")
+            keys = list(raw.keys())[:5]
+            lines.append(f"🔑 Kalitlar: <code>{keys}</code>")
+            sample = next((v for v in raw.values() if isinstance(v, dict)), None)
+        elif isinstance(raw, list):
+            lines.append(f"📦 Javob turi: <b>list</b> ({len(raw)} element)")
+            sample = raw[0] if raw else None
+        else:
+            lines.append(f"📦 Javob turi: <b>{type(raw).__name__}</b>")
+            sample = None
+        if isinstance(sample, dict):
+            lines.append(f"🧩 Namuna maydonlar: <code>{list(sample.keys())[:10]}</code>")
+            r = sample.get("rate", sample.get("price"))
+            lines.append(f"💲 Namuna rate: <code>{r}</code>")
+            try:
+                conv = calc_uzs_price(float(r or 0), 1000)
+                lines.append(f"➡️ 1000 ta narxi (ustama bilan): <b>{fmt_uzs(conv)} so'm</b>")
+            except (TypeError, ValueError):
+                lines.append("➡️ Namuna rate raqam emas — formatni tekshirish kerak")
+    except Exception as e:
+        lines.append(f"\n❌ Xato: <code>{e}</code>")
+
+    try:
+        bal = await jap_api.get_balance()
+        lines.append(
+            f"\n💰 Panel balansi: <b>{bal.get('balance', '?')} {bal.get('currency', '')}</b>"
+        )
+    except Exception as e:
+        lines.append(f"\n💰 Panel balansi olinmadi: <code>{e}</code>")
+
+    await message.answer("\n".join(lines), parse_mode="HTML")
 
 
 @dp.message(Command("users"))
@@ -1239,12 +1168,6 @@ async def cmd_rassilka(message: types.Message, state: FSMContext):
     )
 
 
-@dp.message(Command("cancel"))
-async def cmd_cancel(message: types.Message, state: FSMContext):
-    await state.clear()
-    await message.answer("❌ Bekor qilindi.", reply_markup=main_kb())
-
-
 @dp.message(AdminBroadcast.waiting_message)
 async def process_rassilka(message: types.Message, state: FSMContext):
     if message.from_user.id not in config.ADMIN_IDS:
@@ -1276,6 +1199,7 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
             st = await jap_api.get_order_status(jap_order_id)
             status = str(st.get("status", "")).lower()
             if status == "completed":
+                await db.update_order_status(jap_order_id, "completed")
                 await bot.send_message(
                     user_id,
                     f"🎉 <b>To'liq xizmat bajarildi!</b>\n\n"
@@ -1288,6 +1212,7 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                 )
                 return
             if status in ("canceled", "refunded"):
+                await db.update_order_status(jap_order_id, "canceled")
                 if uzs_paid > 0:
                     await db.add_balance(user_id, uzs_paid)
                     await bot.send_message(
@@ -1319,6 +1244,8 @@ async def start_web_server():
 
 
 async def main():
+    if bot is None:
+        raise ValueError("BOT_TOKEN topilmadi! .env faylini tekshiring.")
     await start_web_server()
     await db.init_db()
     logger.info(f"@{config.BOT_USERNAME} ishga tushdi!")

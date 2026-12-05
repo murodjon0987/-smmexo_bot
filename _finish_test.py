@@ -1,0 +1,148 @@
+"""@smmexo_bot uchun mustaqil self-test.
+
+Ishlatish:
+    python _finish_test.py
+
+Nima tekshiriladi:
+  1. Barcha .py fayllar sintaksisi (py_compile)
+  2. SQLite DB: init_db, get_or_create_user, create_order, get_user_orders,
+     create_topup, approve_topup (atomik + double-credit himoyasi),
+     add_balance, deduct_balance, update_order_status, get_admin_stats
+  3. main.py import (BOT_TOKEN bo'lmasa ham) va Dispatcher yaratilishi
+
+Test vaqtinchalik SQLite faylda ishlaydi, bot.db ga tegmaydi.
+"""
+
+import asyncio
+import glob
+import os
+import py_compile
+import sys
+import tempfile
+
+# BOT_TOKEN/DATABASE_URL bo'lmasa ham import ishlashi kerak.
+os.environ.pop("BOT_TOKEN", None)
+os.environ["DATABASE_URL"] = ""
+
+# .env dagi DATABASE_URL ni e'tiborsiz qoldirish (test SQLite'da)
+os.environ.setdefault("PYTHON_DOTENV_DISABLED", "1")
+
+
+def check_syntax() -> list[str]:
+    files = [f for f in sorted(glob.glob("*.py")) if not f.startswith("_")]
+    if "_finish_test.py" in files:
+        files.remove("_finish_test.py")
+    for fn in files:
+        py_compile.compile(fn, doraise=True)
+        print(f"[OK] syntax: {fn}")
+    return files
+
+
+async def check_db(tmp_path: str):
+    import database as db
+
+    db.DB_PATH = tmp_path
+    db.USE_PG = False
+
+    await db.init_db()
+    user = await db.get_or_create_user(1001, "tester", "Test User")
+    assert user["user_id"] == 1001, user
+    assert user["uzs_balance"] == 0, user
+    print("[OK] init_db + get_or_create_user")
+
+    order_id = await db.create_order(
+        1001, 777, 10, "Test xizmat", "https://t.me/test", 500, 12000
+    )
+    assert order_id, "create_order id qaytarmadi"
+    orders = await db.get_user_orders(1001)
+    assert orders, "get_user_orders bo'sh"
+    order = orders[0]
+    required = ("jap_order_id", "service_name", "quantity", "uzs_paid", "status", "created_at")
+    for key in required:
+        assert key in order, f"get_user_orders da '{key}' maydoni yo'q"
+    assert order["jap_order_id"] == 777
+    assert order["quantity"] == 500
+    assert order["uzs_paid"] == 12000
+    assert order["status"] == "pending"
+    print("[OK] create_order + get_user_orders (dict maydonlari)")
+
+    topup_id = await db.create_topup(1001, 0)
+    assert topup_id, "create_topup id qaytarmadi"
+    topup = await db.get_topup(topup_id)
+    assert topup and topup["status"] == "pending" and topup["amount_uzs"] == 0
+
+    approved = await db.approve_topup(topup_id, 15000)
+    assert approved and approved["user_id"] == 1001, approved
+    topup = await db.get_topup(topup_id)
+    assert topup["status"] == "approved" and topup["amount_uzs"] == 15000
+    assert await db.get_balance(1001) == 15000, "approve_topup balansga qo'shmadi"
+
+    # Ikkinchi marta tasdiqlash rad etilishi shart (double-credit himoyasi)
+    assert await db.approve_topup(topup_id, 15000) is None, "double-credit himoyasi ishlamadi"
+    assert await db.set_topup_status(topup_id, "approved") is False
+    assert await db.get_balance(1001) == 15000, "double-credit: balans ikki marta qo'shildi"
+    print("[OK] create_topup + approve_topup (atomik summa + pending himoyasi)")
+
+    await db.add_balance(1001, 5000)
+    assert await db.get_balance(1001) == 20000
+    assert await db.deduct_balance(1001, 5000) is True
+    assert await db.get_balance(1001) == 15000
+    assert await db.deduct_balance(1001, 999999) is False
+    assert await db.get_balance(1001) == 15000
+    print("[OK] add_balance + deduct_balance + get_balance")
+
+    stats = await db.get_admin_stats()
+    assert stats["users"] == 1, stats
+    assert stats["orders"] == 1, stats
+    assert stats["uzs_topups"] == 15000, stats
+    print("[OK] get_admin_stats (approve_topup summasi hisobga olindi)")
+
+    await db.update_order_status(777, "completed")
+    orders = await db.get_user_orders(1001)
+    assert orders[0]["status"] == "completed"
+    print("[OK] update_order_status")
+
+
+def check_import():
+    import config
+
+    assert hasattr(config, "DATABASE_URL")
+    assert hasattr(config, "FIVESIM_API_KEY")
+    assert hasattr(config, "FIVESIM_BASE_URL")
+    print(
+        f"[OK] config: FIVESIM_BASE_URL={config.FIVESIM_BASE_URL}, "
+        f"DATABASE_URL_set={bool(config.DATABASE_URL)}"
+    )
+
+    import fivesim_api
+
+    assert fivesim_api.BASE_URL
+    print(f"[OK] fivesim_api BASE_URL={fivesim_api.BASE_URL}")
+
+    import main
+
+    assert main.dp is not None
+    state = "None (token yo'q)" if main.bot is None else "yaratildi"
+    print(f"[OK] import main: dp tayyor, bot={state}")
+
+
+def main() -> int:
+    print("=== @smmexo_bot self-test ===")
+    check_syntax()
+
+    tmp_path = os.path.join(tempfile.gettempdir(), f"smmexo_test_{os.getpid()}.db")
+    if os.path.exists(tmp_path):
+        os.remove(tmp_path)
+    try:
+        asyncio.run(check_db(tmp_path))
+        check_import()
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+    print("=== BARCHA TESTLAR MUVAFFAQIYATLI ===")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -284,6 +284,77 @@ async def set_topup_status(topup_id: int, status: str) -> bool:
         return cur.rowcount > 0
 
 
+async def approve_topup(topup_id: int, amount_uzs: int) -> dict | None:
+    """Topupni atomik tasdiqlaydi: statusni 'approved' qiladi va balansga qo'shadi.
+
+    Faqat status 'pending' bo'lsa ishlaydi — bir chek ikki marta
+    tasdiqlanmaydi (double-credit himoyasi). Muvaffaqiyatli bo'lsa
+    {"user_id": ...} qaytaradi, aks holda None.
+    """
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    UPDATE topups SET status = 'approved', amount_uzs = $1
+                    WHERE id = $2 AND status = 'pending'
+                    RETURNING user_id
+                    """,
+                    amount_uzs, topup_id,
+                )
+                if not row:
+                    return None
+                await conn.execute(
+                    "UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2",
+                    amount_uzs, row["user_id"],
+                )
+        return {"user_id": row["user_id"]}
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            cur = await db.execute(
+                "UPDATE topups SET status = 'approved', amount_uzs = ? WHERE id = ? AND status = 'pending'",
+                (amount_uzs, topup_id),
+            )
+            if cur.rowcount <= 0:
+                await db.rollback()
+                return None
+            async with db.execute("SELECT user_id FROM topups WHERE id = ?", (topup_id,)) as c:
+                row = await c.fetchone()
+            if not row:
+                await db.rollback()
+                return None
+            await db.execute(
+                "UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?",
+                (amount_uzs, row[0]),
+            )
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+    return {"user_id": row[0]}
+
+
+async def update_order_status(jap_order_id: int, status: str) -> None:
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE orders SET status = $1 WHERE jap_order_id = $2",
+                status, jap_order_id,
+            )
+        return
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE orders SET status = ? WHERE jap_order_id = ?",
+            (status, jap_order_id),
+        )
+        await db.commit()
+
+
 async def get_admin_stats() -> dict:
     if USE_PG:
         pool = await _get_pool()
