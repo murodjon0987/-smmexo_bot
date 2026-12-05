@@ -127,6 +127,7 @@ def check_import():
 
     check_categories()
     check_pricing()
+    check_virtual_numbers()
 
 
 def check_categories():
@@ -209,6 +210,32 @@ def check_pricing():
     assert main.detect_panel_currency(13000) == "UZS"
     assert main.detect_panel_currency(0.90) == "USD"
     print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 0.90$ -> {p_usd} so'm")
+
+
+def check_virtual_numbers():
+    """Virtual raqamlar: RUB->UZS hisoblash va narxlar tuzilishi."""
+    import main
+    import config
+
+    # 5SIM narxi 2.5 RUB -> 2.5 * 160 * 1.75 = 700 so'm -> min 1000
+    assert main._vnum_price_uzs(2.5) == 1000, main._vnum_price_uzs(2.5)
+    # 10 RUB -> 10*160*1.75 = 2800 so'm
+    p = main._vnum_price_uzs(10)
+    assert p == 2800, p
+    # davlat nomi
+    assert main._vnum_country_label("russia").startswith("🇷🇺")
+    assert main._vnum_country_label("unknownland").startswith("🏳️")
+    # xizmatlar ro'yxati
+    assert len(main.VNUM_PRODUCTS) >= 10
+    keys = [k for k, _ in main.VNUM_PRODUCTS]
+    assert "telegram" in keys and "whatsapp" in keys
+    # kb
+    kb = main._vnum_products_kb()
+    assert len(kb.inline_keyboard) >= 5
+    # config qiymatlari mavjud
+    assert hasattr(config, "RUB_TO_UZS")
+    assert hasattr(config, "VNUM_MARKUP_PERCENT")
+    print(f"[OK] virtual raqamlar: 10 RUB -> {p} so'm, xizmatlar={len(main.VNUM_PRODUCTS)}")
 
 
 def main() -> int:

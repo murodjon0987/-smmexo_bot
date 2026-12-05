@@ -168,9 +168,6 @@ _GROUP_KEYWORDS = [
     (("ko'rish", "korish", "prasmotor", "prosmotr", "view"), ("👁", "primary")),
 ]
 
-_GROUP_STYLE: dict[str, str | None] = {}
-
-
 def _group_label(raw: str) -> tuple[str, str | None]:
     """Xom bo'lim nomini emoji + haqiqiy nomga aylantiradi."""
     if raw in _GROUP_META:
@@ -881,6 +878,22 @@ def _categories_view(page: int):
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+async def _safe_edit(message, text: str, rows: list):
+    """Xabarni tahrirlaydi; o'zgarmagan bo'lsa yoki xato bo'lsa yangi xabar yuboradi."""
+    mk = InlineKeyboardMarkup(inline_keyboard=rows)
+    try:
+        await message.edit_text(text, reply_markup=mk, parse_mode="HTML")
+        return
+    except Exception as e:
+        msg = str(e).lower()
+        if "not modified" in msg:
+            return
+    try:
+        await message.answer(text, reply_markup=mk, parse_mode="HTML")
+    except Exception:
+        logger.exception("Xabar yuborilmadi")
+
+
 async def _safe_markup(message, text: str, rows: list, edit: bool = True):
     """Rangli tugmalar bilan yuboradi; xato bo'lsa oddiy tugmalarga o'tadi."""
     global _STYLE_OK
@@ -1335,29 +1348,240 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
     )
 
 
+VNUM_PRODUCTS = [
+    ("telegram", "📱 Telegram"),
+    ("whatsapp", "💬 WhatsApp"),
+    ("instagram", "📸 Instagram"),
+    ("tiktok", "🎵 TikTok"),
+    ("facebook", "📘 Facebook"),
+    ("twitter", "🐦 Twitter / X"),
+    ("google", "🔍 Google / Gmail"),
+    ("youtube", "▶️ YouTube"),
+    ("discord", "💜 Discord"),
+    ("tinder", "🔥 Tinder"),
+    ("uber", "🚕 Uber"),
+    ("amazon", "🛒 Amazon"),
+    ("paypal", "💳 PayPal"),
+    ("line", "💚 Line"),
+    ("viber", "📞 Viber"),
+    ("signal", "🔒 Signal"),
+    ("snapchat", "👻 Snapchat"),
+    ("microsoft", "🪟 Microsoft"),
+    ("openai", "🤖 OpenAI / ChatGPT"),
+    ("steam", "🎮 Steam"),
+]
+
+# 5SIM davlat kodlari -> bayroq
+_VNUM_FLAGS = {
+    "russia": "🇷🇺",
+    "indonesia": "🇮🇩",
+    "kazakhstan": "🇰🇿",
+    "uzbekistan": "🇺🇿",
+    "usa": "🇺🇸",
+    "england": "🇬🇧",
+    "philippines": "🇵🇭",
+    "india": "🇮🇳",
+    "vietnam": "🇻🇳",
+    "malaysia": "🇲🇾",
+    "brazil": "🇧🇷",
+    "china": "🇨🇳",
+    "germany": "🇩🇪",
+    "france": "🇫🇷",
+    "spain": "🇪🇸",
+    "italy": "🇮🇹",
+    "poland": "🇵🇱",
+    "ukraine": "🇺🇦",
+    "turkey": "🇹🇷",
+    "egypt": "🇪🇬",
+    "nigeria": "🇳🇬",
+    "kenya": "🇰🇪",
+    "thailand": "🇹🇭",
+    "bangladesh": "🇧🇩",
+    "pakistan": "🇵🇰",
+    "netherlands": "🇳🇱",
+    "canada": "🇨🇦",
+    "mexico": "🇲🇽",
+    "argentina": "🇦🇷",
+    "colombia": "🇨🇴",
+    "romania": "🇷🇴",
+    "sweden": "🇸🇪",
+    "finland": "🇫🇮",
+    "norway": "🇳🇴",
+    "denmark": "🇩🇰",
+    "portugal": "🇵🇹",
+    "greece": "🇬🇷",
+    "czech": "🇨🇿",
+    "hungary": "🇭🇺",
+    "bulgaria": "🇧🇬",
+    "serbia": "🇷🇸",
+    "israel": "🇮🇱",
+    "uae": "🇦🇪",
+    "saudiarabia": "🇸🇦",
+    "southafrica": "🇿🇦",
+    "hongkong": "🇭🇰",
+    "kyrgyzstan": "🇰🇬",
+    "tajikistan": "🇹🇯",
+    "turkmenistan": "🇹🇲",
+    "azerbaijan": "🇦🇿",
+    "armenia": "🇦🇲",
+    "georgia": "🇬🇪",
+    "moldova": "🇲🇩",
+    "belarus": "🇧🇾",
+    "lithuania": "🇱🇹",
+    "latvia": "🇱🇻",
+    "estonia": "🇪🇪",
+    "ireland": "🇮🇪",
+    "switzerland": "🇨🇭",
+    "austria": "🇦🇹",
+    "belgium": "🇧🇪",
+    "croatia": "🇭🇷",
+    "slovakia": "🇸🇰",
+    "slovenia": "🇸🇮",
+    "macedonia": "🇲🇰",
+    "albania": "🇦🇱",
+    "bosnia": "🇧🇦",
+    "montenegro": "🇲🇪",
+    "cyprus": "🇨🇾",
+    "malta": "🇲🇹",
+    "iceland": "🇮🇸",
+    "luxembourg": "🇱🇺",
+    "singapore": "🇸🇬",
+    "japan": "🇯🇵",
+    "southkorea": "🇰🇷",
+    "taiwan": "🇹🇼",
+    "macao": "🇲🇴",
+    "cambodia": "🇰🇭",
+    "laos": "🇱🇦",
+    "myanmar": "🇲🇲",
+    "nepal": "🇳🇵",
+    "srilanka": "🇱🇰",
+    "maldives": "🇲🇻",
+    "mongolia": "🇲🇳",
+    "brunei": "🇧🇳",
+    "australia": "🇦🇺",
+    "newzealand": "🇳🇿",
+    "fiji": "🇫🇯",
+    "morocco": "🇲🇦",
+    "algeria": "🇩🇿",
+    "tunisia": "🇹🇳",
+    "libya": "🇱🇾",
+    "sudan": "🇸🇩",
+    "ethiopia": "🇪🇹",
+    "ghana": "🇬🇭",
+    "senegal": "🇸🇳",
+    "ivorycoast": "🇨🇮",
+    "cameroon": "🇨🇲",
+    "uganda": "🇺🇬",
+    "tanzania": "🇹🇿",
+    "mozambique": "🇲🇿",
+    "zambia": "🇿🇲",
+    "zimbabwe": "🇿🇼",
+    "angola": "🇦🇴",
+    "rwanda": "🇷🇼",
+    "madagascar": "🇲🇬",
+    "mauritius": "🇲🇺",
+    "botswana": "🇧🇼",
+    "namibia": "🇳🇦",
+    "chile": "🇨🇱",
+    "peru": "🇵🇪",
+    "ecuador": "🇪🇨",
+    "venezuela": "🇻🇪",
+    "bolivia": "🇧🇴",
+    "paraguay": "🇵🇾",
+    "uruguay": "🇺🇾",
+    "guatemala": "🇬🇹",
+    "honduras": "🇭🇳",
+    "costarica": "🇨🇷",
+    "panama": "🇵🇦",
+    "cuba": "🇨🇺",
+    "dominicanrepublic": "🇩🇴",
+    "puertorico": "🇵🇷",
+    "jamaica": "🇯🇲",
+    "haiti": "🇭🇹",
+    "qatar": "🇶🇦",
+    "kuwait": "🇰🇼",
+    "oman": "🇴🇲",
+    "bahrain": "🇧🇭",
+    "jordan": "🇯🇴",
+    "lebanon": "🇱🇧",
+    "iraq": "🇮🇶",
+    "iran": "🇮🇷",
+}
+
+# 5SIM API'dan olingan davlat nomlari (kesh)
+_VNUM_COUNTRY_NAMES: dict[str, str] = {}
+_VNUM_COUNTRY_TS: float = 0.0
+
+
+async def _vnum_country_names() -> dict[str, str]:
+    """5SIM'dan barcha davlatlar nomini oladi (kuniga bir marta)."""
+    global _VNUM_COUNTRY_NAMES, _VNUM_COUNTRY_TS
+    if _VNUM_COUNTRY_NAMES and (time.time() - _VNUM_COUNTRY_TS < 86400):
+        return _VNUM_COUNTRY_NAMES
+    try:
+        data = await fivesim_api.get_countries()
+        if isinstance(data, dict) and not data.get("error"):
+            names = {}
+            for code, info in data.items():
+                if isinstance(info, dict):
+                    nm = info.get("text_en") or info.get("text") or code
+                else:
+                    nm = info
+                nm = str(nm or code).strip()
+                names[str(code)] = nm[:1].upper() + nm[1:]
+            if names:
+                _VNUM_COUNTRY_NAMES = names
+                _VNUM_COUNTRY_TS = time.time()
+    except Exception as e:
+        logger.warning(f"5SIM countries olinmadi: {e}")
+    return _VNUM_COUNTRY_NAMES
+
+
+def _vnum_country_label(code: str) -> str:
+    flag = _VNUM_FLAGS.get(code)
+    name = _VNUM_COUNTRY_NAMES.get(code) or code.replace("_", " ").capitalize()
+    if flag:
+        return f"{flag} {name}"
+    return f"🏳️ {name}"
+
+
+def _vnum_price_uzs(cost_rub: float) -> int:
+    """5SIM narxi (RUB) -> so'm + ustama, 100 so'mga yaxlitlangan."""
+    uzs = cost_rub * config.RUB_TO_UZS * (1.0 + config.VNUM_MARKUP_PERCENT / 100.0)
+    return max(1000, int(math.ceil(uzs / 100.0) * 100))
+
+
+def _vnum_products_kb() -> InlineKeyboardMarkup:
+    rows = []
+    pair: list[InlineKeyboardButton] = []
+    for key, label in VNUM_PRODUCTS:
+        pair.append(InlineKeyboardButton(text=label, callback_data=f"vnum:{key}"))
+        if len(pair) == 2:
+            rows.append(pair)
+            pair = []
+    if pair:
+        rows.append(pair)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 @dp.message(F.text == "📞 Virtual raqam")
 async def btn_virtual_numbers(message: types.Message, state: FSMContext):
     await state.clear()
+    if not config.FIVESIM_API_KEY:
+        await message.answer(
+            "⚠️ <b>Virtual raqamlar hozircha o'chirilgan.</b>\n\n"
+            "Admin <code>FIVESIM_API_KEY</code> ni sozlashi kerak.",
+            reply_markup=main_kb(),
+            parse_mode="HTML",
+        )
+        return
     await message.answer(
-        "🛠️ <b>Virtual raqamlar bo'limi</b>\n\n"
-        "Hozircha bu bo'limda ta'mirlash ishlari olib borilmoqda. Tez orada qayta ishga tushadi!",
-        reply_markup=main_kb(),
+        "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
+        "Qaysi xizmat uchun raqam kerak?\n"
+        "<i>Narxlar avtomatik hisoblanadi va balansingizdan yechiladi.</i>",
+        reply_markup=_vnum_products_kb(),
         parse_mode="HTML",
     )
-
-
-VNUM_COUNTRIES = [
-    ("indonesia", "🇮🇩 Indoneziya"),
-    ("russia", "🇷🇺 Rossiya"),
-    ("kazakhstan", "🇰🇿 Qozog'iston"),
-    ("usa", "🇺🇸 AQSh"),
-    ("england", "🇬🇧 Angliya"),
-    ("philippines", "🇵🇭 Filippin"),
-    ("india", "🇮🇳 Hindiston"),
-    ("vietnam", "🇻🇳 Vetnam"),
-    ("malaysia", "🇲🇾 Malayziya"),
-    ("brazil", "🇧🇷 Braziliya"),
-]
 
 
 @dp.callback_query(F.data.startswith("vnum:"))
@@ -1365,62 +1589,83 @@ async def cb_vnum_service(callback: types.CallbackQuery):
     product = callback.data.split(":", 1)[1]
     await callback.answer("⏳ Narxlar yuklanmoqda...")
     try:
-        data = await fivesim_api.get_prices(product)
-        prod_data = data.get(product, {})
+        await _vnum_country_names()
     except Exception:
-        prod_data = {}
+        pass
+    try:
+        data = await fivesim_api.get_prices(product)
+    except Exception as e:
+        logger.exception(f"5SIM prices xato: {e}")
+        data = {}
+    prod_data = data.get(product, {}) if isinstance(data, dict) else {}
+    if not prod_data and isinstance(data, dict) and not data.get(product):
+        # ba'zi javoblar to'g'ridan-to'g'ri davlatlar bilan keladi
+        prod_data = data if all(isinstance(v, dict) for v in data.values()) else {}
 
-    rows = []
-    for code, label in VNUM_COUNTRIES:
-        c_info = prod_data.get(code)
+    found = []
+    for code, c_info in (prod_data or {}).items():
         min_cost_rub = None
         if isinstance(c_info, dict):
             for op_info in c_info.values():
-                if isinstance(op_info, dict) and op_info.get("count", 0) > 0:
+                if not isinstance(op_info, dict):
+                    continue
+                try:
+                    count = int(op_info.get("count", 0))
+                except (TypeError, ValueError):
+                    count = 0
+                if count <= 0:
+                    continue
+                try:
                     cost = float(op_info.get("cost", 0))
-                    if cost > 0 and (min_cost_rub is None or cost < min_cost_rub):
-                        min_cost_rub = cost
+                except (TypeError, ValueError):
+                    cost = 0
+                if cost > 0 and (min_cost_rub is None or cost < min_cost_rub):
+                    min_cost_rub = cost
         if min_cost_rub is None:
             continue
-        # 5sim narxi (USD) -> UZS + 75% ustama
-        uzs_price = int(math.ceil((min_cost_rub * config.USD_TO_UZS * 1.75) / 100.0) * 100)
+        found.append((_vnum_price_uzs(min_cost_rub), code, min_cost_rub))
+
+    # Arzonidan qimmatiga; Telegram bir xabarda 100 tugmadan ko'pini qabul qilmaydi
+    found.sort(key=lambda x: x[0])
+    total = len(found)
+    max_rows = 60
+    shown = found[:max_rows]
+
+    label = dict(VNUM_PRODUCTS).get(product, product.capitalize())
+    if not shown:
+        await _safe_edit(
+            callback.message,
+            f"⚠️ <b>{label}</b> uchun hozircha bo'sh raqam yo'q.\n\n"
+            "Boshqa xizmat yoki keyinroq urinib ko'ring.",
+            [[InlineKeyboardButton(text="🔙 Orqaga", callback_data="vnum_back")]],
+        )
+        return
+
+    rows = []
+    for uzs_price, code, _rub in shown:
         rows.append([
             InlineKeyboardButton(
-                text=f"{label} — {fmt_uzs(uzs_price)} so'm",
+                text=f"{_vnum_country_label(code)} — {fmt_uzs(uzs_price)} so'm",
                 callback_data=f"vbuy:{product}:{code}:{uzs_price}",
             )
         ])
+    rows.append([InlineKeyboardButton(text="🔙 Orqaga", callback_data="vnum_back")])
 
-    if not rows:
-        await callback.message.edit_text("⚠️ Hozircha bu xizmat uchun bo'sh raqamlar topilmadi.")
-        return
-
-    rows.append([InlineKeyboardButton(text="🔙 Orqaga qaytish", callback_data="vnum_back")])
-    await callback.message.edit_text(
-        f"📞 <b>{product.capitalize()}</b> — davlatni tanlang:",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-        parse_mode="HTML",
+    text = (
+        f"📞 <b>{label}</b> — davlatni tanlang\n\n"
+        f"Mavjud davlatlar: <b>{total}</b> ta\n"
+        f"<i>Eng arzonlari yuqorida. Narx ustama bilan.</i>"
     )
+    await _safe_edit(callback.message, text, rows)
 
 
 @dp.callback_query(F.data == "vnum_back")
 async def cb_vnum_back(callback: types.CallbackQuery):
-    ikb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="📱 Telegram", callback_data="vnum:telegram"),
-                InlineKeyboardButton(text="💬 WhatsApp", callback_data="vnum:whatsapp"),
-            ],
-            [
-                InlineKeyboardButton(text="📸 Instagram", callback_data="vnum:instagram"),
-            ],
-        ]
-    )
-    await callback.message.edit_text(
+    await _safe_edit(
+        callback.message,
         "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
         "Qaysi xizmat uchun raqam kerak?",
-        reply_markup=ikb,
-        parse_mode="HTML",
+        _vnum_products_kb().inline_keyboard,
     )
     await callback.answer()
 
@@ -1432,7 +1677,7 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
     user_id = callback.from_user.id
 
     if not config.FIVESIM_API_KEY:
-        await callback.answer("⚠️ Virtual raqamlar tizimi tez orada ishga tushadi!", show_alert=True)
+        await callback.answer("⚠️ Virtual raqamlar hozircha o'chirilgan (admin sozlashi kerak).", show_alert=True)
         return
 
     bal = await db.get_balance(user_id)
@@ -1440,34 +1685,70 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
         await callback.answer(f"❌ Balans yetarli emas! Kerak: {fmt_uzs(uzs_price)} so'm", show_alert=True)
         return
 
-    res = await fivesim_api.buy_number(country, product)
-    if "error" in res or not res.get("id"):
-        await callback.answer("⚠️ Hozircha bu davlatda bo'sh raqam yo'q, boshqasini tanlang.", show_alert=True)
+    try:
+        res = await fivesim_api.buy_number(country, product)
+    except Exception as e:
+        logger.exception(f"5SIM buy xato: {e}")
+        res = {"error": str(e)}
+
+    if not isinstance(res, dict) or res.get("error") or not res.get("id"):
+        err = ""
+        if isinstance(res, dict):
+            err = str(res.get("error") or "")
+        alert = "⚠️ Hozircha bu davlatda bo'sh raqam yo'q. Boshqasini tanlang."
+        if "no free phones" in err.lower() or "no numbers" in err.lower():
+            alert = "⚠️ Bu davlatda raqam tugagan. Boshqa davlat tanlang."
+        elif "balance" in err.lower():
+            logger.error(f"5SIM balans tugadi: {err}")
+            alert = "⚠️ Texnik xatolik. Admin xabardor qilindi."
+            for aid in config.ADMIN_IDS:
+                try:
+                    await bot.send_message(aid, f"⚠️ 5SIM balans/xato: <code>{err[:200]}</code>", parse_mode="HTML")
+                except Exception:
+                    pass
+        await callback.answer(alert, show_alert=True)
         return
 
     order_id = res["id"]
     phone = res.get("phone", "")
     if not await db.deduct_balance(user_id, uzs_price):
-        # Balans shu orada o'zgargan bo'lishi mumkin — raqamni bekor qilamiz
-        await fivesim_api.cancel_order(order_id)
+        try:
+            await fivesim_api.cancel_order(order_id)
+        except Exception:
+            pass
         await callback.answer("❌ Balans yetarli emas!", show_alert=True)
         return
 
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="❌ Bekor qilish (Pulni qaytarish)", callback_data=f"vcancel:{order_id}:{uzs_price}")]
+            [InlineKeyboardButton(text="✅ Kod keldi / Tugatish", callback_data=f"vfinish:{order_id}")],
+            [InlineKeyboardButton(text="❌ Bekor qilish (pul qaytariladi)", callback_data=f"vcancel:{order_id}:{uzs_price}")],
         ]
     )
+    prod_label = dict(VNUM_PRODUCTS).get(product, product.capitalize())
     await callback.message.edit_text(
         f"✅ <b>Raqam olindi!</b>\n\n"
-        f"📱 Xizmat: <b>{product.capitalize()}</b>\n"
+        f"📱 Xizmat: <b>{prod_label}</b>\n"
+        f"🌍 Davlat: <b>{_vnum_country_label(country)}</b>\n"
         f"📞 Raqam: <code>{phone}</code>\n"
         f"💰 Narxi: <b>{fmt_uzs(uzs_price)} so'm</b>\n\n"
-        "⏳ <i>SMS-kod kelishini kutyapman (avtomatik yuboriladi)...</i>",
+        "⏳ <i>SMS-kod kelishini kutyapman (avtomatik yuboriladi)...</i>\n"
+        "<i>Kod kelgach «Tugatish» ni bosing yoki bekor qiling.</i>",
         reply_markup=ikb,
         parse_mode="HTML",
     )
     asyncio.create_task(_watch_vnum_sms(order_id, user_id, phone, uzs_price))
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("vfinish:"))
+async def cb_vnum_finish(callback: types.CallbackQuery):
+    order_id = int(callback.data.split(":", 1)[1])
+    try:
+        await fivesim_api.finish_order(order_id)
+    except Exception:
+        pass
+    await callback.message.edit_text("✅ <b>Buyurtma yakunlandi.</b>\nRahmat!")
     await callback.answer()
 
 
@@ -1512,6 +1793,38 @@ async def _watch_vnum_sms(order_id: int, user_id: int, phone: str, uzs_price: in
                 return
         except Exception:
             pass
+
+
+@dp.message(Command("fivesim"))
+async def cmd_fivesim(message: types.Message):
+    """5SIM holatini tekshirish (admin)."""
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    if not config.FIVESIM_API_KEY:
+        await message.answer(
+            "❌ <b>FIVESIM_API_KEY yo'q.</b>\n\n"
+            "Render → Environment → <code>FIVESIM_API_KEY</code> qo'shing.\n"
+            "Kalit: https://5sim.net → Profil → API",
+            parse_mode="HTML",
+        )
+        return
+    lines = ["📞 <b>5SIM holati</b>\n"]
+    try:
+        prof = await fivesim_api.get_balance()
+        bal = prof.get("balance", "?")
+        cur = prof.get("currency", "")
+        lines.append(f"💰 Balans: <b>{bal} {cur}</b>")
+        lines.append(f"📧 Email: <code>{prof.get('email', '?')}</code>")
+        try:
+            if float(bal) <= 0:
+                lines.append("\n⚠️ <b>Balans 0!</b> Raqam sotib olib bo'lmaydi.")
+        except (TypeError, ValueError):
+            pass
+    except Exception as e:
+        lines.append(f"❌ Profil olinmadi: <code>{e}</code>")
+    lines.append(f"\n💱 RUB_TO_UZS: <b>{config.RUB_TO_UZS}</b>")
+    lines.append(f"📈 VNUM_MARKUP: <b>{config.VNUM_MARKUP_PERCENT}%</b>")
+    await message.answer("\n".join(lines), parse_mode="HTML")
 
 
 @dp.message(Command("admin"))
