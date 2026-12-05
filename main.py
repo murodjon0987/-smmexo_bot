@@ -178,18 +178,39 @@ def translate_service_name(name: str) -> str:
     return out
 
 
+def detect_panel_currency(rate_per_1000: float) -> str:
+    """Panel `rate` qiymati qaysi valyutada ekanini aniqlaydi.
+
+    1000 ta uchun USD narxi amalda 100 dan oshmaydi (ya'ni $0.10).
+    Aksincha, so'mdagi narx har doim 1000 dan katta bo'ladi (masalan 13 000).
+    Shu sabab PANEL_CURRENCY noto'g'ri qo'yilgan bo'lsa ham xavfsiz tomonga
+    og'ib ketamiz — aks holda 13 000 so'm yana 12 800 ga ko'payib ketadi.
+    """
+    rate = float(rate_per_1000 or 0)
+    setting = (config.PANEL_CURRENCY or "AUTO").upper()
+    if setting == "USD" and rate >= 1000:
+        return "UZS"
+    if setting == "UZS" and 0 < rate < 100:
+        return "USD"
+    if setting in ("USD", "UZS"):
+        return setting
+    return "USD" if rate < 1000 else "UZS"
+
+
 def calc_uzs_price(rate_per_1000: float, quantity: int) -> int:
     """Panel narxini so'mga aylantiradi va MARKUP_PERCENT ustama qo'shadi.
 
     PANEL_CURRENCY:
       - "USD"  -> rate dollar, USD_TO_UZS ga ko'paytiriladi
       - "UZS"  -> rate allaqachon so'mda
-      - "AUTO" -> rate < 100 bo'lsa USD, aks holda UZS deb qabul qiladi
+      - "AUTO" -> qiymatga qarab o'zi aniqlaydi (tavsiya etiladi)
+
+    Har qanday holatda ham `detect_panel_currency` himoyasi ishlaydi:
+    agar USD deb belgilangan bo'lsa-yu rate 1000 dan katta bo'lsa,
+    u so'm deb qabul qilinadi (ikki marta ko'payib ketishining oldini oladi).
     """
     rate = float(rate_per_1000 or 0)
-    currency = config.PANEL_CURRENCY
-    if currency == "AUTO":
-        currency = "USD" if rate < 100 else "UZS"
+    currency = detect_panel_currency(rate)
     if currency == "USD":
         rate *= config.USD_TO_UZS
     uzs_cost = (rate / 1000.0) * quantity
@@ -1093,6 +1114,8 @@ async def cmd_diag(message: types.Message, state: FSMContext):
             r = sample.get("rate", sample.get("price"))
             lines.append(f"💲 Namuna rate: <code>{r}</code>")
             try:
+                detected = detect_panel_currency(float(r or 0))
+                lines.append(f"🧭 Aniqlangan valyuta: <b>{detected}</b>")
                 conv = calc_uzs_price(float(r or 0), 1000)
                 lines.append(f"➡️ 1000 ta narxi (ustama bilan): <b>{fmt_uzs(conv)} so'm</b>")
             except (TypeError, ValueError):

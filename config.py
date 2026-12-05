@@ -24,7 +24,7 @@ MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "70"))
 USD_TO_UZS = float(os.getenv("USD_TO_UZS", "12800"))
 # Panel API narxi valyutasi: USD (standart SMM panel) yoki UZS.
 # AUTO ham mumkin, lekin ba'zi qimmat xizmatlarda xato aniqlashi mumkin.
-PANEL_CURRENCY = os.getenv("PANEL_CURRENCY", "USD").strip().upper()
+PANEL_CURRENCY = os.getenv("PANEL_CURRENCY", "AUTO").strip().upper()
 FIVESIM_API_KEY = os.getenv("FIVESIM_API_KEY", "").strip()
 FIVESIM_BASE_URL = os.getenv("FIVESIM_BASE_URL", "https://5sim.net/v1").strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
