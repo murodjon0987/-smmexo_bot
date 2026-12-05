@@ -169,6 +169,8 @@ def check_categories():
         {"service": 105, "name": "IG Followers", "category": "❤️ INSTAGRAM🤍 👤INSTAGRAM OBUNACHILAR👥", "rate": 12000},
         {"service": 106, "name": "YT Views", "category": "❤️ YouTube🖤 YouTube Ko'rishlar👀", "rate": 6000},
         {"service": 107, "name": "Gift", "category": "⚡️TG GIFT HADYALAR💝🌹🎁 ⚡️TG GIFT HADYALAR💝🌹🎁", "rate": 55000},
+        {"service": 108, "name": "Postga Aralash Reaksiya", "category": "🎁😱TEKIN NAKRUTKA😱 🎁😱TELEGRAM😱", "rate": 0},
+        {"service": 109, "name": "Video Reels ko'rish", "category": "🎁😱TEKIN NAKRUTKA😱 🎁INSTAGRAM❤️", "rate": 0},
     ]
     main._build_catalog(real)
     tg = main._BY_PLATFORM_GROUP.get("Telegram", {})
@@ -201,6 +203,21 @@ def check_categories():
     print(f"[OK] real panel: Telegram={list(tg)}")
     print(f"[OK] real panel: Instagram={list(ig)}")
 
+    # --- TEKIN NAKRUTKA bo'limi ---
+    free = main._free_services()
+    assert len(free) >= 1, "panelda bepul xizmat topilmadi"
+    for s in free:
+        assert main.calc_uzs_price(main._srv_rate(s), 1000) == 0
+    label, style = main._group_display("Tekin Nakrutka")
+    assert label == "🎉 Tekin Nakrutka", label
+    assert style == "success", style
+
+    # 🎁 TEKIN NAKRUTKA tugmasi katalogning 1-sahifasida bo'lishi shart
+    text, kb = main._categories_view(0)
+    flat = [b.callback_data for row in kb.inline_keyboard for b in row]
+    assert "freecat" in flat, f"TEKIN NAKRUTKA tugmasi yo'q: {flat}"
+    print(f"[OK] tekin nakrutka: {len(free)} ta bepul xizmat, tugma katalogda")
+
 
 def check_pricing():
     """Narx: so'mdagi rate ikki marta ko'paymasligi kerak."""
@@ -217,7 +234,18 @@ def check_pricing():
     # Aniqlash himoyasi
     assert main.detect_panel_currency(13000) == "UZS"
     assert main.detect_panel_currency(0.90) == "USD"
-    print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 0.90$ -> {p_usd} so'm")
+
+    # --- BEPUL xizmatlar (panelda rate = 0.00) ---
+    assert main.calc_uzs_price(0, 1000) == 0, "rate=0 bepul bo'lishi kerak"
+    assert main.calc_uzs_price("0.00", 50) == 0
+    assert main.calc_uzs_price(None, 100) == 0
+    assert main.is_free_rate("0.00") is True
+    assert main.is_free_rate(0) is True
+    assert main.is_free_rate("20.00") is False
+    # haqiqiy xizmat narxi 0 ga tushib qolmasligi
+    assert main.calc_uzs_price(20, 1000) > 0
+    print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 0.90$ -> {p_usd} so'm, "
+          f"rate=0 -> BEPUL")
 
 
 def check_menu_buttons():
