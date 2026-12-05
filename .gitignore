@@ -11,3 +11,4 @@ _finish_test.py
 _test_result.txt
 push.bat
 test.bat
+deploy.bat

@@ -2,6 +2,7 @@ import asyncio
 import logging
 import math
 import os
+import re
 import time
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, types
@@ -40,6 +41,79 @@ _BY_CAT: dict[str, list[dict]] = {}
 
 CATS_PER_PAGE = 10
 SERVICES_PER_PAGE = 8
+
+
+# Platforma nomlari — panel `category` maydoni har xil bo'lgani uchun
+# xizmat kategoriyasi va nomidan platforma aniqlanadi.
+_PLATFORM_PATTERNS = [
+    ("Instagram", re.compile(r"instagram|insta\b|инстаграм", re.I)),
+    ("Telegram", re.compile(r"telegram|\btg\b|telega|телеграм", re.I)),
+    ("YouTube", re.compile(r"youtube|you\s*tube|\byt\b|ютуб", re.I)),
+    ("TikTok", re.compile(r"tik\s*tok|douyin|тикток", re.I)),
+    ("Facebook", re.compile(r"facebook|\bfb\b|фейсбук", re.I)),
+    ("Twitter / X", re.compile(r"twitter|\bx\.com\b|твиттер", re.I)),
+    ("WhatsApp", re.compile(r"whats\s*app|ватсап", re.I)),
+    ("VK", re.compile(r"vkontakte|vk\.com|вконтакте|\bvk\b", re.I)),
+    ("Odnoklassniki", re.compile(r"odnoklassniki|ok\.ru|одноклассники", re.I)),
+    ("Spotify", re.compile(r"spotify|спотифай", re.I)),
+    ("SoundCloud", re.compile(r"soundcloud|саундклауд", re.I)),
+    ("Discord", re.compile(r"discord|дискорд", re.I)),
+    ("Twitch", re.compile(r"twitch|твич", re.I)),
+    ("Snapchat", re.compile(r"snapchat|снапчат", re.I)),
+    ("Likee", re.compile(r"likee|лайки", re.I)),
+    ("Threads", re.compile(r"threads\b|тредс", re.I)),
+    ("LinkedIn", re.compile(r"linkedin|линкедин", re.I)),
+    ("Pinterest", re.compile(r"pinterest|пинтерест", re.I)),
+    ("Reddit", re.compile(r"reddit|реддит", re.I)),
+    ("Clubhouse", re.compile(r"clubhouse|клубхаус", re.I)),
+    ("Vimeo", re.compile(r"vimeo|вимео", re.I)),
+    ("Rutube", re.compile(r"rutube|рутуб", re.I)),
+    ("Yandex", re.compile(r"yandex|яндекс", re.I)),
+    ("Google", re.compile(r"google|гугл", re.I)),
+    ("Bigo", re.compile(r"bigo|биго", re.I)),
+    ("Tango", re.compile(r"tango|танго", re.I)),
+    ("Kwai", re.compile(r"kwai|квай", re.I)),
+    ("Patreon", re.compile(r"patreon|патреон", re.I)),
+    ("Boosty", re.compile(r"boosty|бусти", re.I)),
+]
+
+# Katalogda birinchi ko'rinadigan platformalar (qolganlari alifbo bo'yicha)
+_PLATFORM_ORDER = [
+    "Instagram", "Telegram", "YouTube", "TikTok", "Facebook", "Twitter / X",
+    "WhatsApp", "VK", "Spotify", "Discord", "Twitch", "Odnoklassniki",
+]
+
+
+def _detect_platform(text: str) -> str | None:
+    text = text or ""
+    for name, pattern in _PLATFORM_PATTERNS:
+        if pattern.search(text):
+            return name
+    # Panel ba'zan qisqartma ishlatadi: "IG Followers", "TG Members", "YT Views"
+    # Faqat KATTA harfli qisqartmalarni olamiz — "big", "tag" kabi so'zlar xato tushmasin.
+    abbrev = {
+        "Instagram": r"\bIG\b",
+        "Telegram": r"\bTG\b",
+        "YouTube": r"\bYT\b",
+        "TikTok": r"\bTT\b",
+        "Twitter / X": r"\bTW\b",
+    }
+    for name, pat in abbrev.items():
+        if re.search(pat, text):
+            return name
+    return None
+
+
+def _canonical_category(cat: str, name: str) -> str:
+    """Panel kategoriyasi va xizmat nomidan platforma nomini aniqlaydi."""
+    platform = _detect_platform(cat) or _detect_platform(name)
+    if platform:
+        return platform
+    cat = (cat or "").strip()
+    # "Default", "Other", "Boshqa" kabi foydasiz qiymatlarni almashtiramiz
+    if not cat or cat.lower() in ("default", "other", "others", "boshqa", "без категории"):
+        return "Boshqa xizmatlar"
+    return cat
 
 
 class OrderStates(StatesGroup):
@@ -104,12 +178,22 @@ def _build_catalog(services: list[dict]):
             continue
         if not sid:
             continue
-        cat = str(s.get("category") or "Boshqa xizmatlar").strip() or "Boshqa xizmatlar"
+        cat = _canonical_category(
+            str(s.get("category") or ""),
+            str(s.get("name") or ""),
+        )
         groups.setdefault(cat, []).append(s)
     for items in groups.values():
         items.sort(key=_srv_rate)
     _BY_CAT = groups
-    _CATS = sorted(groups.keys(), key=lambda x: x.lower())
+
+    def _sort_key(c: str):
+        try:
+            return (0, _PLATFORM_ORDER.index(c), "")
+        except ValueError:
+            return (1, 0, c.lower())
+
+    _CATS = sorted(groups.keys(), key=_sort_key)
     return _CATS
 
 
@@ -1070,10 +1154,14 @@ async def cmd_sync(message: types.Message, state: FSMContext):
             parse_mode="HTML",
         )
         return
+    cat_line = " · ".join(
+        f"{c} ({len(_BY_CAT.get(c, []))})" for c in _CATS[:12]
+    )
     await status_msg.edit_text(
         f"✅ <b>Katalog yangilandi!</b>\n\n"
         f"📦 Xizmatlar: <b>{len(services)}</b> ta\n"
         f"🗂 Kategoriyalar: <b>{len(_CATS)}</b> ta\n\n"
+        f"📋 {cat_line}\n\n"
         "💾 Kesh <code>services_cache.json</code> ga saqlandi.",
         parse_mode="HTML",
     )
@@ -1130,6 +1218,28 @@ async def cmd_diag(message: types.Message, state: FSMContext):
         )
     except Exception as e:
         lines.append(f"\n💰 Panel balansi olinmadi: <code>{e}</code>")
+
+    # Haqiqiy (xom) kategoriya qiymatlari — guruhlashni tekshirish uchun
+    try:
+        raw_all = await jap_api.get_raw_services()
+        rows = raw_all if isinstance(raw_all, list) else []
+        if not rows and isinstance(raw_all, dict):
+            rows = [v for v in raw_all.values() if isinstance(v, dict)]
+        raw_cats: dict[str, int] = {}
+        for item in rows[:400]:
+            if not isinstance(item, dict):
+                continue
+            c = str(item.get("category") or "(bo'sh)")
+            raw_cats[c] = raw_cats.get(c, 0) + 1
+        top = sorted(raw_cats.items(), key=lambda kv: -kv[1])[:8]
+        lines.append("\n🗂 <b>Panel kategoriyalari (xom):</b>")
+        for c, n in top:
+            lines.append(f"• <code>{c}</code> — {n} ta")
+        if raw_cats:
+            lines.append(f"\n🧭 Guruhlashdan keyin: <b>{len(_CATS)}</b> ta")
+            lines.append("📋 " + ", ".join(f"{c} ({len(_BY_CAT.get(c, []))})" for c in _CATS[:10]))
+    except Exception as e:
+        lines.append(f"\n🗂 Kategoriya tekshiruvi xato: <code>{e}</code>")
 
     await message.answer("\n".join(lines), parse_mode="HTML")
 

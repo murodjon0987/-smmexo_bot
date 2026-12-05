@@ -125,6 +125,52 @@ def check_import():
     state = "None (token yo'q)" if main.bot is None else "yaratildi"
     print(f"[OK] import main: dp tayyor, bot={state}")
 
+    check_categories()
+    check_pricing()
+
+
+def check_categories():
+    """Kategoriya guruhlash: Instagram/Telegram/YouTube ajratilishini tekshiradi."""
+    import main
+
+    services = [
+        {"service": 1, "name": "Instagram Followers", "category": "Default", "rate": 13000, "min": 10, "max": 1000},
+        {"service": 2, "name": "Instagram Likes", "category": "Instagram", "rate": 9000, "min": 10, "max": 1000},
+        {"service": 3, "name": "Telegram Members", "category": "Default", "rate": 11000, "min": 100, "max": 5000},
+        {"service": 4, "name": "Telegram Post Views", "category": "Telegram", "rate": 5000, "min": 100, "max": 5000},
+        {"service": 5, "name": "YouTube Subscribers", "category": "Default", "rate": 45000, "min": 50, "max": 1000},
+        {"service": 6, "name": "TikTok Followers", "category": "Default", "rate": 8000, "min": 50, "max": 1000},
+        {"service": 7, "name": "Nakrutka boost", "category": "other", "rate": 7000, "min": 10, "max": 100},
+    ]
+    main._build_catalog(services)
+    cats = main._CATS
+    assert "Instagram" in cats, f"Instagram yo'q: {cats}"
+    assert "Telegram" in cats, f"Telegram yo'q: {cats}"
+    assert "YouTube" in cats, f"YouTube yo'q: {cats}"
+    assert "TikTok" in cats, f"TikTok yo'q: {cats}"
+    assert len(main._BY_CAT["Instagram"]) == 2, main._BY_CAT["Instagram"]
+    assert len(main._BY_CAT["Telegram"]) == 2, main._BY_CAT["Telegram"]
+    assert cats[0] == "Instagram", f"Tartib noto'g'ri: {cats}"
+    print(f"[OK] kategoriyalar: {cats}")
+
+
+def check_pricing():
+    """Narx: so'mdagi rate ikki marta ko'paymasligi kerak."""
+    import main
+
+    # 13 000 so'm (panel UZS) -> 70% ustama -> 22 100 so'm
+    p_uzs = main.calc_uzs_price(13000, 1000)
+    assert p_uzs == 22100, f"UZS narx xato: {p_uzs}"
+
+    # 0.90 USD -> 11 520 so'm -> 70% -> 19 600 so'm
+    p_usd = main.calc_uzs_price(0.90, 1000)
+    assert p_usd == 19600, f"USD narx xato: {p_usd}"
+
+    # Aniqlash himoyasi
+    assert main.detect_panel_currency(13000) == "UZS"
+    assert main.detect_panel_currency(0.90) == "USD"
+    print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 0.90$ -> {p_usd} so'm")
+
 
 def main() -> int:
     print("=== @smmexo_bot self-test ===")
