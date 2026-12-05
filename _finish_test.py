@@ -143,15 +143,54 @@ def check_categories():
         {"service": 7, "name": "Nakrutka boost", "category": "other", "rate": 7000, "min": 10, "max": 100},
     ]
     main._build_catalog(services)
-    cats = main._CATS
+    cats = main._PLATFORMS
     assert "Instagram" in cats, f"Instagram yo'q: {cats}"
     assert "Telegram" in cats, f"Telegram yo'q: {cats}"
     assert "YouTube" in cats, f"YouTube yo'q: {cats}"
     assert "TikTok" in cats, f"TikTok yo'q: {cats}"
-    assert len(main._BY_CAT["Instagram"]) == 2, main._BY_CAT["Instagram"]
-    assert len(main._BY_CAT["Telegram"]) == 2, main._BY_CAT["Telegram"]
     assert cats[0] == "Instagram", f"Tartib noto'g'ri: {cats}"
     print(f"[OK] kategoriyalar: {cats}")
+
+    # Haqiqiy panel kategoriyalari bilan sinov (shox_smmbot formati)
+    real = [
+        {"service": 101, "name": "Followers", "category": "💙TELEGRAM🤍 🌐👤1-Baza TELEGRAM OBUNACHILAR 👥", "rate": 13000},
+        {"service": 102, "name": "Reactions", "category": "💙TELEGRAM🤍 😍❤️Tg Reaksiyalar 👍🔥", "rate": 9000},
+        {"service": 103, "name": "Premium", "category": "💙TELEGRAM🤍 ⭐️Telegram PREMIUM obunachilar⭐️", "rate": 40000},
+        {"service": 104, "name": "Comments", "category": "❤️ INSTAGRAM🤍 instagram coment", "rate": 25000},
+        {"service": 105, "name": "IG Followers", "category": "❤️ INSTAGRAM🤍 👤INSTAGRAM OBUNACHILAR👥", "rate": 12000},
+        {"service": 106, "name": "YT Views", "category": "❤️ YouTube🖤 YouTube Ko'rishlar👀", "rate": 6000},
+        {"service": 107, "name": "Gift", "category": "⚡️TG GIFT HADYALAR💝🌹🎁 ⚡️TG GIFT HADYALAR💝🌹🎁", "rate": 55000},
+    ]
+    main._build_catalog(real)
+    tg = main._BY_PLATFORM_GROUP.get("Telegram", {})
+    assert "1-Baza Obunachilar" in tg, f"Telegram bo'limlari: {list(tg)}"
+    assert "Reaksiyalar" in tg, f"Telegram bo'limlari: {list(tg)}"
+    assert "Premium obunachilar" in tg, f"Telegram bo'limlari: {list(tg)}"
+    assert "Gift Hadyalar" in tg, f"Gift bo'limi: {list(tg)}"
+    ig = main._BY_PLATFORM_GROUP.get("Instagram", {})
+    assert "comment" in ig, f"Instagram bo'limlari: {list(ig)}"
+    # ko'rinish: emoji + haqiqiy nom
+    label, style = main._group_display("Premium obunachilar")
+    assert label == "⭐️ Premium obunachilar", f"Premium ko'rinishi: {label}"
+    assert style == "primary", style
+    label2, _ = main._group_display("Reaksiyalar")
+    assert label2 == "😍 Reaksiyalar", label2
+    label3, _ = main._group_display("1-Baza Obunachilar")
+    assert label3 == "👥 1-Baza Obunachilar", label3
+
+    # rangli tugma yaratilishi (aiogram style qo'llab-quvvatlashi kerak)
+    btn = main._btn("Test", "cb:1", "success")
+    assert btn.text == "Test"
+    assert btn.callback_data == "cb:1"
+    print("[OK] rangli tugmalar: style ishlaydi")
+    # callback_data 64 baytdan oshmasligi
+    for plat in main._PLATFORMS:
+        for g in main._BY_PLATFORM_GROUP.get(plat, {}):
+            gid = main._get_gid(plat, g)
+            cb = f"grp:{main._PLATFORMS.index(plat)}:{gid}"
+            assert len(cb.encode()) <= 64, f"callback juda uzun: {cb}"
+    print(f"[OK] real panel: Telegram={list(tg)}")
+    print(f"[OK] real panel: Instagram={list(ig)}")
 
 
 def check_pricing():

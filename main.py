@@ -36,10 +36,8 @@ dp = Dispatcher()
 
 _SERVICES_CACHE: list[dict] = []
 _SERVICES_TS: float = 0.0
-_CATS: list[str] = []
 _BY_CAT: dict[str, list[dict]] = {}
 
-CATS_PER_PAGE = 10
 SERVICES_PER_PAGE = 8
 
 
@@ -83,6 +81,281 @@ _PLATFORM_ORDER = [
     "WhatsApp", "VK", "Spotify", "Discord", "Twitch", "Odnoklassniki",
 ]
 
+# Platforma tugmalari: (ko'rinish, rang) — rang: primary=ko'k, success=yashil, danger=qizil
+_PLATFORM_META = {
+    "Instagram": ("💙 INSTAGRAM", "primary"),
+    "Telegram": ("💙 TELEGRAM", "primary"),
+    "YouTube": ("❤️ YOUTUBE", "danger"),
+    "TikTok": ("🖤 TIKTOK", "danger"),
+    "Facebook": ("💙 FACEBOOK", "primary"),
+    "Twitter / X": ("🐦 TWITTER", "primary"),
+    "WhatsApp": ("💚 WHATSAPP", "success"),
+    "VK": ("💙 VK", "primary"),
+    "Odnoklassniki": ("🧡 OK", "danger"),
+    "Spotify": ("💚 SPOTIFY", "success"),
+    "SoundCloud": ("🧡 SOUNDCLOUD", "danger"),
+    "Discord": ("💜 DISCORD", "primary"),
+    "Twitch": ("💜 TWITCH", "primary"),
+    "Snapchat": ("💛 SNAPCHAT", "success"),
+    "Likee": ("💜 LIKEE", "primary"),
+    "Threads": ("🖤 THREADS", "danger"),
+    "LinkedIn": ("💙 LINKEDIN", "primary"),
+    "Pinterest": ("❤️ PINTEREST", "danger"),
+    "Reddit": ("🧡 REDDIT", "danger"),
+    "Clubhouse": ("💚 CLUBHOUSE", "success"),
+    "Vimeo": ("💙 VIMEO", "primary"),
+    "Rutube": ("💙 RUTUBE", "primary"),
+    "Yandex": ("❤️ YANDEX", "danger"),
+    "Google": ("💙 GOOGLE", "primary"),
+    "Bigo": ("💛 BIGO", "success"),
+    "Tango": ("🧡 TANGO", "danger"),
+    "Kwai": ("💜 KWAI", "primary"),
+    "Patreon": ("🧡 PATREON", "danger"),
+    "Boosty": ("🧡 BOOSTY", "danger"),
+    "Boshqa xizmatlar": ("📦 BOSHQA", None),
+}
+
+# Xizmat nomidan ichki bo'lim (guruh) aniqlash
+_GROUP_PATTERNS = [
+    ("Obunachilar", re.compile(r"follow|subscriber|subscrib|member|obunachi|участник|подписчик", re.I)),
+    ("Layklar", re.compile(r"\blike|layk|лайк", re.I)),
+    ("Ko'rishlar", re.compile(r"\bview|prosmotr|просмотр|ko'rish", re.I)),
+    ("Reaksiyalar", re.compile(r"reaction|reaksiya|реакци", re.I)),
+    ("Kommentariya", re.compile(r"comment|komment|коммент", re.I)),
+    ("Share / Repost", re.compile(r"share|repost|поделит|репост", re.I)),
+    ("Premium", re.compile(r"premium|премиум", re.I)),
+    ("Boost / Start", re.compile(r"boost|start|буст|старт", re.I)),
+    ("Jonli efir", re.compile(r"\blive\b|jonli|эфир", re.I)),
+]
+
+# Ichki bo'limlar: (ko'rinish, rang) — kalitlar panel kategoriyasidagi nomlar
+_GROUP_META = {
+    "Obunachilar": ("👥 Obunachilar", "success"),
+    "Layklar": ("❤️ Layklar", "success"),
+    "Ko'rishlar": ("👁 Ko'rishlar", "primary"),
+    "Reaksiyalar": ("😍 Reaksiyalar", "success"),
+    "Kommentariya": ("💬 Kommentariya", "primary"),
+    "Coment": ("💬 Kommentariya", "primary"),
+    "Share / Repost": ("🔁 Share / Repost", "primary"),
+    "Premium": ("⭐️ Premium", "primary"),
+    "Boost / Start": ("🚀 Boost / Start", "danger"),
+    "Jonli efir": ("📡 Jonli efir", "danger"),
+    "Boshqa": ("📦 Boshqa", None),
+}
+
+# Panel bo'lim nomidagi kalit so'zlar -> (emoji, rang)
+# TARTIB MUHIM: aniqroq nomlar oldin turadi
+_GROUP_KEYWORDS = [
+    (("target",), ("🎯", "danger")),
+    (("so'rovnoma", "sorovnoma", "poll"), ("📊", "primary")),
+    (("random",), ("✉️", "primary")),
+    (("gift", "hady", "sovg"), ("🎁", "success")),
+    (("star", "yulduz"), ("🌟", "primary")),
+    (("premium",), ("⭐️", "primary")),
+    (("reaksiya", "reaction"), ("😍", "success")),
+    (("story", "istoriya"), ("📸", "primary")),
+    (("jonli", "live", "efir"), ("📡", "danger")),
+    (("nakrutka", "tekin"), ("🎁", "success")),
+    (("avto",), ("📹", "primary")),
+    (("boost", "voz"), ("🔊", "danger")),
+    (("start",), ("🚀", "danger")),
+    (("koment", "coment", "comment", "izoh"), ("💬", "primary")),
+    (("shikoyat", "spam"), ("🚫", "danger")),
+    (("saqlab", "save"), ("💾", "primary")),
+    (("ulash", "share", "repost", "tarqat"), ("🔁", "primary")),
+    (("obunachi", "follow", "member", "baza", "subscriber"), ("👥", "success")),
+    (("like", "layk"), ("❤️", "success")),
+    (("ko'rish", "korish", "prasmotor", "prosmotr", "view"), ("👁", "primary")),
+]
+
+_GROUP_STYLE: dict[str, str | None] = {}
+
+
+def _group_label(raw: str) -> tuple[str, str | None]:
+    """Xom bo'lim nomini emoji + haqiqiy nomga aylantiradi."""
+    if raw in _GROUP_META:
+        return _GROUP_META[raw]
+    low = (raw or "").lower()
+    for keys, meta in _GROUP_KEYWORDS:
+        for k in keys:
+            if k in low:
+                emoji, style = meta
+                return (f"{emoji} {raw}", style)
+    return (f"📁 {raw}", None)
+
+
+def _group_display(group: str) -> tuple[str, str | None]:
+    """Bo'lim nomiga mos ko'rinish va rang qaytaradi."""
+    return _group_label(group)
+
+
+def _group_render_order(group: str) -> tuple:
+    """Bo'limlar tartibi: muhim turlar oldin, qolganlari alifbo bo'yicha."""
+    label, _style = _group_display(group)
+    head = label.split(" ")[0] if label else ""
+    try:
+        return (0, _GROUP_DISPLAY_ORDER.index(head), label.lower())
+    except ValueError:
+        return (1, 0, label.lower())
+
+
+# Emoji bo'yicha tartib (muhimlari oldin)
+_GROUP_DISPLAY_ORDER = [
+    "👥",
+    "👁",
+    "❤️",
+    "😍",
+    "💬",
+    "🔁",
+    "💾",
+    "⭐️",
+    "🌟",
+    "🎯",
+    "✉️",
+    "🚀",
+    "🔊",
+    "📊",
+    "📹",
+    "📸",
+    "📡",
+    "🎁",
+    "🚫",
+]
+
+PLATFORMS_PER_PAGE = 8
+GROUPS_PER_PAGE = 10
+
+# callback_data 64 baytdan oshmasligi uchun qisqa indekslar
+_GROUP_IDS: dict[str, dict[str, str]] = {}   # platform -> {gid: group_name}
+_GROUP_ID_REV: dict[str, str] = {}           # "platform|gid" -> group_name
+_GID_COUNTER = [0]
+
+
+def _get_gid(platform: str, group: str) -> str:
+    """Guruhga qisqa ID beradi (callback_data limitiga sig'ish uchun)."""
+    slot = _GROUP_IDS.setdefault(platform, {})
+    for gid, name in slot.items():
+        if name == group:
+            return gid
+    _GID_COUNTER[0] += 1
+    gid = f"g{_GID_COUNTER[0]}"
+    slot[gid] = group
+    _GROUP_ID_REV[f"{platform}|{gid}"] = group
+    return gid
+
+
+def _resolve_gid(platform: str, gid: str) -> str | None:
+    return _GROUP_ID_REV.get(f"{platform}|{gid}") or _GROUP_IDS.get(platform, {}).get(gid)
+
+# Rangli tugmalar qo'llab-quvvatlanmasa avtomatik oddiy tugmalarga o'tadi
+_STYLE_OK = True
+
+_PLATFORMS: list[str] = []
+_BY_PLATFORM_GROUP: dict[str, dict[str, list[dict]]] = {}
+
+
+def _detect_group(name: str) -> str:
+    for gname, pattern in _GROUP_PATTERNS:
+        if pattern.search(name or ""):
+            return gname
+    return "Boshqa"
+
+
+# Emoji va ortiqcha belgilarni olib tashlaymiz (matn, raqam, apostrof qoladi)
+_KEEP_RE = re.compile(r"[^\w\s'’‘ʻ\-+./()&]", re.UNICODE)
+
+
+def _strip_emoji(text: str) -> str:
+    return _KEEP_RE.sub(" ", text or "")
+
+
+def _pretty_group(text: str) -> str:
+    """"OBUNACHILAR" -> "Obunachilar", "GIFT HADYALAR" -> "Gift Hadyalar"."""
+    text = " ".join((text or "").split())
+    if not text:
+        return ""
+    words = []
+    for w in text.split(" "):
+        if len(w) > 2 and w.isupper():
+            words.append(w.capitalize())
+        else:
+            words.append(w)
+    out = " ".join(words)
+    # takrorlangan so'z/nomlarni olib tashlaymiz: "Gift Hadyalar Gift Hadyalar"
+    half = len(out) // 2
+    if out and len(out) % 2 == 1 and out[:half] == out[half + 1:]:
+        out = out[:half]
+    else:
+        dup = out.split(" ")
+        if len(dup) % 2 == 0:
+            h = len(dup) // 2
+            if dup[:h] == dup[h:]:
+                out = " ".join(dup[:h])
+    # boshidagi/oxiridagi foydasiz belgilar
+    out = out.strip(" -–—+|/.,()[]'\"")
+    out = " ".join(out.split())
+    if not out:
+        return ""
+    return out[:1].upper() + out[1:]
+
+
+def _platform_aliases(platform: str) -> str | None:
+    for name, pattern in _PLATFORM_PATTERNS:
+        if name == platform:
+            return pattern.pattern
+    return None
+
+
+def _split_panel_category(raw_cat: str, srv_name: str = "") -> tuple[str, str]:
+    """Panel kategoriyasini (platforma, ichki bo'lim) ga ajratadi.
+
+    Panel kategoriyasi odatda shunday ko'rinishda:
+        "💙TELEGRAM🤍 🌐👤1-Baza TELEGRAM OBUNACHILAR 👥"
+        "❤️ INSTAGRAM🤍 instagram coment"
+    Ya'ni birinchi qism — platforma, ikkinchisi — ichki bo'lim.
+    """
+    raw = (raw_cat or "").strip()
+    platform = _detect_platform(raw) or _detect_platform(srv_name)
+
+    group = ""
+    if platform:
+        pat = _platform_aliases(platform)
+        m = re.search(pat, raw, re.I) if pat else None
+        if m:
+            # platforma nomini olib tashlab, qolganini bo'lim deb olamiz
+            rest = raw[: m.start()] + " " + raw[m.end():]
+            group = _strip_emoji(rest)
+        else:
+            group = _strip_emoji(raw)
+        # platforma nomi yana uchrasa — olib tashlaymiz
+        if pat:
+            group = re.sub(pat, " ", group, flags=re.I)
+        group = re.sub(r"\b(ig|tg|yt|tt|tw)\b", " ", group, flags=re.I)
+        group = _pretty_group(group)
+
+    if not platform:
+        platform = "Boshqa xizmatlar"
+
+    if not group:
+        group = _detect_group(srv_name) or "Boshqa"
+
+    # imlo variantlarini to'g'rilaymiz
+    group = re.sub(r"\bcoment", "comment", group, flags=re.I)
+
+    return platform, group
+
+
+def _btn(text: str, callback_data: str, style: str | None = None) -> InlineKeyboardButton:
+    """Rangli (style) inline tugma — aiogram qo'llab-quvvatlamasa oddiy qaytaradi."""
+    global _STYLE_OK
+    if style and _STYLE_OK:
+        try:
+            return InlineKeyboardButton(text=text, callback_data=callback_data, style=style)
+        except (TypeError, ValueError) as e:
+            _STYLE_OK = False
+            logger.warning(f"style qo'llab-quvvatlanmaydi: {e}")
+    return InlineKeyboardButton(text=text, callback_data=callback_data)
+
 
 def _detect_platform(text: str) -> str | None:
     text = text or ""
@@ -110,7 +383,6 @@ def _canonical_category(cat: str, name: str) -> str:
     if platform:
         return platform
     cat = (cat or "").strip()
-    # "Default", "Other", "Boshqa" kabi foydasiz qiymatlarni almashtiramiz
     if not cat or cat.lower() in ("default", "other", "others", "boshqa", "без категории"):
         return "Boshqa xizmatlar"
     return cat
@@ -168,9 +440,13 @@ async def reload_services() -> list[dict]:
 
 
 def _build_catalog(services: list[dict]):
-    """API'dan kelgan BARCHA xizmatlarni kategoriyalar bo'yicha guruhlaydi."""
-    global _CATS, _BY_CAT
+    """API'dan kelgan BARCHA xizmatlarni platforma va bo'limlar bo'yicha guruhlaydi."""
+    global _BY_CAT, _PLATFORMS, _BY_PLATFORM_GROUP
+    _GROUP_IDS.clear()
+    _GROUP_ID_REV.clear()
+    _GID_COUNTER[0] = 0
     groups: dict[str, list[dict]] = {}
+    tree: dict[str, dict[str, list[dict]]] = {}
     for s in services:
         try:
             sid = int(s.get("service", 0))
@@ -178,11 +454,12 @@ def _build_catalog(services: list[dict]):
             continue
         if not sid:
             continue
-        cat = _canonical_category(
+        cat, grp = _split_panel_category(
             str(s.get("category") or ""),
             str(s.get("name") or ""),
         )
         groups.setdefault(cat, []).append(s)
+        tree.setdefault(cat, {}).setdefault(grp, []).append(s)
     for items in groups.values():
         items.sort(key=_srv_rate)
     _BY_CAT = groups
@@ -193,8 +470,17 @@ def _build_catalog(services: list[dict]):
         except ValueError:
             return (1, 0, c.lower())
 
-    _CATS = sorted(groups.keys(), key=_sort_key)
-    return _CATS
+    _PLATFORMS = sorted(groups.keys(), key=_sort_key)
+
+    # Platforma -> bo'lim -> xizmatlar
+    for sub in tree.values():
+        for arr in sub.values():
+            arr.sort(key=_srv_rate)
+    _BY_PLATFORM_GROUP = {
+        p: dict(sorted(sub.items(), key=lambda kv: _group_render_order(kv[0])))
+        for p, sub in tree.items()
+    }
+    return _PLATFORMS
 
 
 def _srv_rate(s: dict) -> float:
@@ -560,34 +846,74 @@ async def cb_admin_reject_pay(callback: types.CallbackQuery):
 # --- BUYURTMA BERISH ---
 
 def _categories_view(page: int):
-    total = len(_CATS)
-    pages = max(1, math.ceil(total / CATS_PER_PAGE))
+    total = len(_PLATFORMS)
+    pages = max(1, math.ceil(total / PLATFORMS_PER_PAGE))
     page = max(0, min(page, pages - 1))
-    start = page * CATS_PER_PAGE
+    start = page * PLATFORMS_PER_PAGE
+    tail = min(start + PLATFORMS_PER_PAGE, total)
+
     rows = []
-    for idx in range(start, min(start + CATS_PER_PAGE, total)):
-        cat = _CATS[idx]
-        count = len(_BY_CAT.get(cat, []))
-        rows.append([
-            InlineKeyboardButton(
-                text=_trim(f"{cat} ({count})", 60),
-                callback_data=f"cat:{idx}",
-            )
-        ])
+    pair: list[InlineKeyboardButton] = []
+    for idx in range(start, tail):
+        plat = _PLATFORMS[idx]
+        label, style = _PLATFORM_META.get(plat, (plat, None))
+        btn = _btn(_trim(label, 60), f"plat:{idx}", style)
+        pair.append(btn)
+        if len(pair) == 2:
+            rows.append(pair)
+            pair = []
+    if pair:
+        rows.append(pair)
+
     nav = []
     if page > 0:
-        nav.append(InlineKeyboardButton(text="⬅️ Oldingi", callback_data=f"catpage:{page-1}"))
+        nav.append(_btn("⬅️ Oldingi", f"catpage:{page-1}", "primary"))
     if page < pages - 1:
-        nav.append(InlineKeyboardButton(text="Keyingi ➡️", callback_data=f"catpage:{page+1}"))
+        nav.append(_btn("Keyingi ➡️", f"catpage:{page+1}", "primary"))
     if nav:
         rows.append(nav)
+
     text = (
         "🗂 <b>Xizmatlar katalogi</b>\n\n"
-        f"Jami kategoriyalar: <b>{total}</b> ta\n"
-        f"Sahifa: <b>{page+1}/{pages}</b>\n\n"
-        "Kerakli kategoriyani tanlang 👇"
+        "Quyidagi ijtimoiy tarmoqlardan birini tanlang.\n"
+        f"Sahifa: <b>{page+1}/{pages}</b>"
     )
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def _safe_markup(message, text: str, rows: list, edit: bool = True):
+    """Rangli tugmalar bilan yuboradi; xato bo'lsa oddiy tugmalarga o'tadi."""
+    global _STYLE_OK
+    markup = InlineKeyboardMarkup(inline_keyboard=rows)
+    for attempt in (True, False):
+        use_style = attempt and _STYLE_OK
+        if attempt and not _STYLE_OK:
+            continue
+        mk = markup
+        if not use_style:
+            mk = InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [InlineKeyboardButton(text=b.text, callback_data=b.callback_data) for b in row]
+                    for row in rows
+                ]
+            )
+        try:
+            if edit:
+                try:
+                    await message.edit_text(text, reply_markup=mk, parse_mode="HTML")
+                    return True
+                except Exception:
+                    pass
+            await message.answer(text, reply_markup=mk, parse_mode="HTML")
+            return True
+        except Exception as e:
+            if use_style:
+                _STYLE_OK = False
+                logger.warning(f"style ishlamadi, oddiy tugmalarga o'tamiz: {e}")
+                continue
+            logger.exception(f"Xabar yuborilmadi: {e}")
+            return False
+    return False
 
 
 async def _send_categories(target, page: int = 0, edit: bool = False):
@@ -601,9 +927,9 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
         else:
             await target.answer(msg)
         return
-    if not _CATS:
+    if not _PLATFORMS:
         _build_catalog(services)
-    if not _CATS:
+    if not _PLATFORMS:
         msg = "⚠️ Hozircha xizmatlar topilmadi."
         if edit:
             await target.edit_text(msg)
@@ -611,13 +937,7 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
             await target.answer(msg)
         return
     text, ikb = _categories_view(page)
-    if edit:
-        try:
-            await target.edit_text(text, reply_markup=ikb, parse_mode="HTML")
-            return
-        except Exception:
-            pass
-    await target.answer(text, reply_markup=ikb, parse_mode="HTML")
+    await _safe_markup(target, text, ikb.inline_keyboard, edit=edit)
 
 
 @dp.message(F.text == "🛒 Buyurtma berish")
@@ -640,18 +960,112 @@ async def cb_cat_page(callback: types.CallbackQuery):
     await callback.answer()
 
 
+@dp.callback_query(F.data.startswith("plat:"))
+async def cb_platform(callback: types.CallbackQuery):
+    """Platforma tanlandi -> ichki bo'limlar (Obunachilar, Layklar, ...)."""
+    idx = int(callback.data.split(":", 1)[1])
+    await _show_platform(callback.message, idx, edit=True)
+    await callback.answer()
+
+
 @dp.callback_query(F.data.startswith("cat:"))
-async def cb_category(callback: types.CallbackQuery):
+async def cb_category_legacy(callback: types.CallbackQuery):
+    """Eski tugmalar uchun (chat tarixida qolgan bo'lsa)."""
+    try:
+        idx = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Katalog yangilandi, qaytadan oching.", show_alert=True)
+        return
+    await _show_platform(callback.message, idx, edit=True)
+    await callback.answer()
+
+
+async def _show_platform(message, idx: int, edit: bool = True, page: int = 0):
+    if idx < 0 or idx >= len(_PLATFORMS):
+        await message.answer("Katalog eskirgan. Qaytadan oching: 🛒 Buyurtma berish")
+        return
+    plat = _PLATFORMS[idx]
+    groups = _BY_PLATFORM_GROUP.get(plat, {})
+    total = sum(len(v) for v in groups.values())
+    if not total:
+        await message.answer("Bu bo'limda xizmat yo'q.")
+        return
+
+    label, style = _PLATFORM_META.get(plat, (plat, None))
+    names = list(groups.keys())
+    pages = max(1, math.ceil(len(names) / GROUPS_PER_PAGE))
+    page = max(0, min(page, pages - 1))
+    start = page * GROUPS_PER_PAGE
+    chunk = names[start:start + GROUPS_PER_PAGE]
+
+    rows = []
+    pair: list[InlineKeyboardButton] = []
+    for g in chunk:
+        g_label, g_style = _group_display(g)
+        count = len(groups[g])
+        gid = _get_gid(plat, g)
+        btn = _btn(_trim(f"{g_label} ({count})", 60), f"grp:{idx}:{gid}", g_style)
+        pair.append(btn)
+        if len(pair) == 2:
+            rows.append(pair)
+            pair = []
+    if pair:
+        rows.append(pair)
+
+    nav = []
+    if page > 0:
+        nav.append(_btn("⬅️", f"platp:{idx}:{page-1}", "primary"))
+    if page < pages - 1:
+        nav.append(_btn("➡️", f"platp:{idx}:{page+1}", "primary"))
+    if nav:
+        rows.append(nav)
+    rows.append([_btn("🔙 Orqaga", "catpage:0", "primary")])
+
+    text = (
+        f"{label} — <b>{plat}</b>\n\n"
+        f"📦 Jami xizmatlar: <b>{total}</b> ta\n"
+        f"Bo'limlar: <b>{len(names)}</b> ta · Sahifa: <b>{page+1}/{pages}</b>\n\n"
+        "Bo'limni tanlang 👇"
+    )
+    await _safe_markup(message, text, rows, edit=edit)
+
+
+@dp.callback_query(F.data.startswith("platp:"))
+async def cb_platform_page(callback: types.CallbackQuery):
     parts = callback.data.split(":")
     idx = int(parts[1])
     page = int(parts[2]) if len(parts) > 2 else 0
-    if idx < 0 or idx >= len(_CATS):
-        await callback.answer("Kategoriya topilmadi, qaytadan oching.", show_alert=True)
+    await _show_platform(callback.message, idx, edit=True, page=page)
+    await callback.answer()
+
+
+@dp.callback_query(F.data.startswith("grp:"))
+async def cb_group(callback: types.CallbackQuery):
+    """Bo'lim tanlandi -> xizmatlar ro'yxati (sahifalab)."""
+    parts = callback.data.split(":")
+    if len(parts) < 3:
+        await callback.answer("Xato.", show_alert=True)
         return
-    cat = _CATS[idx]
-    services = _BY_CAT.get(cat, [])
+    try:
+        pidx = int(parts[1])
+    except ValueError:
+        await callback.answer("Xato.", show_alert=True)
+        return
+    gid = parts[2]
+    page = int(parts[3]) if len(parts) > 3 else 0
+    if pidx < 0 or pidx >= len(_PLATFORMS):
+        await callback.answer("Katalog yangilandi, qaytadan oching.", show_alert=True)
+        return
+    plat = _PLATFORMS[pidx]
+    group = _resolve_gid(plat, gid)
+    if group is None:
+        await callback.answer("Bo'lim topilmadi, qaytadan oching.", show_alert=True)
+        return
+
+    groups = _BY_PLATFORM_GROUP.get(plat, {})
+    services = groups.get(group, [])
     if not services:
-        await callback.answer("Bu kategoriyada xizmat yo'q.", show_alert=True)
+        await callback.answer("Xizmat yo'q.", show_alert=True)
         return
 
     pages = max(1, math.ceil(len(services) / SERVICES_PER_PAGE))
@@ -664,29 +1078,26 @@ async def cb_category(callback: types.CallbackQuery):
         sid = int(s.get("service", 0))
         name = translate_service_name(str(s.get("name", "Xizmat")))
         price = calc_uzs_price(_srv_rate(s), 1000)
-        label = f"{_trim(name, 40)} — {fmt_uzs(price)} so'm"
+        label = f"{_trim(name, 38)} — {fmt_uzs(price)} so'm"
         rows.append([InlineKeyboardButton(text=_trim(label, 62), callback_data=f"srv:{sid}")])
 
+    g_label, g_style = _group_display(group)
     nav = []
     if page > 0:
-        nav.append(InlineKeyboardButton(text="⬅️", callback_data=f"cat:{idx}:{page-1}"))
+        nav.append(_btn("⬅️", f"grp:{pidx}:{gid}:{page-1}", "primary"))
     if page < pages - 1:
-        nav.append(InlineKeyboardButton(text="➡️", callback_data=f"cat:{idx}:{page+1}"))
+        nav.append(_btn("➡️", f"grp:{pidx}:{gid}:{page+1}", "primary"))
     if nav:
         rows.append(nav)
-    rows.append([InlineKeyboardButton(text="🔙 Kategoriyalar", callback_data="catpage:0")])
+    rows.append([_btn("🔙 Orqaga", f"plat:{pidx}", "primary")])
 
     text = (
-        f"📂 <b>{cat}</b>\n\n"
+        f"{g_label} · <b>{plat}</b>\n\n"
         f"Xizmatlar: <b>{len(services)}</b> ta · Sahifa: <b>{page+1}/{pages}</b>\n"
-        "Narxlar 1 000 ta uchun ko'rsatilgan. Xizmatni tanlang 👇"
+        "Narxlar 1 000 ta uchun ko'rsatilgan 👇"
     )
-    try:
-        await callback.message.edit_text(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows), parse_mode="HTML")
-    except Exception:
-        await callback.message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows), parse_mode="HTML")
+    await _safe_markup(callback.message, text, rows, edit=True)
     await callback.answer()
-
 
 
 @dp.callback_query(F.data.startswith("srv:"))
@@ -1155,12 +1566,15 @@ async def cmd_sync(message: types.Message, state: FSMContext):
         )
         return
     cat_line = " · ".join(
-        f"{c} ({len(_BY_CAT.get(c, []))})" for c in _CATS[:12]
+        f"{c} ({sum(len(v) for v in _BY_PLATFORM_GROUP.get(c, {}).values())})"
+        for c in _PLATFORMS[:10]
     )
+    group_count = sum(len(v) for v in _BY_PLATFORM_GROUP.values())
     await status_msg.edit_text(
         f"✅ <b>Katalog yangilandi!</b>\n\n"
         f"📦 Xizmatlar: <b>{len(services)}</b> ta\n"
-        f"🗂 Kategoriyalar: <b>{len(_CATS)}</b> ta\n\n"
+        f"🗂 Platformalar: <b>{len(_PLATFORMS)}</b> ta\n"
+        f"📁 Bo'limlar: <b>{group_count}</b> ta\n\n"
         f"📋 {cat_line}\n\n"
         "💾 Kesh <code>services_cache.json</code> ga saqlandi.",
         parse_mode="HTML",
@@ -1236,8 +1650,13 @@ async def cmd_diag(message: types.Message, state: FSMContext):
         for c, n in top:
             lines.append(f"• <code>{c}</code> — {n} ta")
         if raw_cats:
-            lines.append(f"\n🧭 Guruhlashdan keyin: <b>{len(_CATS)}</b> ta")
-            lines.append("📋 " + ", ".join(f"{c} ({len(_BY_CAT.get(c, []))})" for c in _CATS[:10]))
+            lines.append(f"\n🧭 Guruhlashdan keyin: <b>{len(_PLATFORMS)}</b> platforma")
+            lines.append(
+                "📋 " + ", ".join(
+                    f"{c} ({sum(len(v) for v in _BY_PLATFORM_GROUP.get(c, {}).values())})"
+                    for c in _PLATFORMS[:10]
+                )
+            )
     except Exception as e:
         lines.append(f"\n🗂 Kategoriya tekshiruvi xato: <code>{e}</code>")
 
@@ -1381,6 +1800,12 @@ async def main():
         raise ValueError("BOT_TOKEN topilmadi! .env faylini tekshiring.")
     await start_web_server()
     await db.init_db()
+    global _STYLE_OK
+    try:
+        me = await bot.get_me()
+        logger.info(f"Bot API: @{me.username}")
+    except Exception as e:
+        logger.warning(f"get_me xato: {e}")
     logger.info(f"@{config.BOT_USERNAME} ishga tushdi!")
     await dp.start_polling(bot, skip_updates=True)
 
