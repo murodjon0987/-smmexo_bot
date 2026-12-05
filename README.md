@@ -85,7 +85,27 @@ Qo'shimcha himoya: `USD` deb belgilangan bo'lsa-yu rate ≥ 1000 bo'lsa — so'm
 cost_rub × RUB_TO_UZS × (1 + VNUM_MARKUP_PERCENT/100)  →  minimum 1000 so'm
 ```
 
-Pul xavfsizligi: raqam olinmasa pul yechilmaydi; SMS kelmasa/bekor bo'lsa avtomatik qaytariladi.
+Pul xavfsizligi:
+- Narx **serverda qayta hisoblanadi** — tanlangan davlat narxi bo'yicha (callback'dagi narxga ishonilmaydi)
+- Raqam olinmasa pul yechilmaydi
+- SMS kelmasa/bekor bo'lsa pul **aynan bir marta** qaytariladi (atomik, restart'da ham takrorlanmaydi)
+- Faqat buyurtma egasi bekor qilishi/yakunlashi mumkin
+
+Bo'lim vaqtincha yopiq: `VNUM_MAINTENANCE=1`. Ochish uchun Render'da bo'sh qoldiring.
+
+## Xavfsizlik
+
+| Himoya | Tavsif |
+|---|---|
+| HTML escape | Ism, havola, xizmat nomi — hammasi escape qilinadi (phishing `<a href>` bloklanadi) |
+| Atomik qaytarish | `refund_order_once` / `refund_vnum_once` — pul ikki marta tushmaydi |
+| Egalik tekshiruvi | Refill/bekor qilish — faqat o'z buyurtmangiz uchun |
+| Manfiy summa bloki | `add_balance`/`deduct_balance` manfiy qiymatni rad etadi |
+| Referal limit | `REFERRAL_DAILY_BONUS_LIMIT` — soxta akkauntlar bilan pul ishlash bloklanadi |
+| Narx qayta tekshirish | Tasdiqlashda `CONFIRM_REFRESH_SECONDS`dan eski kesh yangilanadi |
+| Chek cooldown | `TOPUP_COOLDOWN_SECONDS` — adminni chek spamidan himoya |
+| Atomik topup | Bir chek ikki marta tasdiqlanmaydi |
+| Sirlar | `.env` git'ga tushmaydi; loglarda token/kalit chiqmaydi |
 
 ## Loyiha tuzilishi
 

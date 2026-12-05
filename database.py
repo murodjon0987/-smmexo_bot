@@ -3,7 +3,7 @@ import time
 import aiosqlite
 import config
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "bot.db")
+DB_PATH = os.getenv("DB_PATH") or os.path.join(os.path.dirname(__file__), "bot.db")
 USE_PG = bool(config.DATABASE_URL)
 
 _pg_pool = None
@@ -168,6 +168,10 @@ async def get_balance(user_id: int) -> int:
 
 
 async def add_balance(user_id: int, amount_uzs: int):
+    # Manfiy summa bilan balansni "yechib" yuborishning oldini olamiz —
+    # qaytarish/bonus faqat musbat bo'lishi mumkin.
+    if amount_uzs <= 0:
+        return
     if USE_PG:
         pool = await _get_pool()
         async with pool.acquire() as conn:
@@ -186,6 +190,11 @@ async def add_balance(user_id: int, amount_uzs: int):
 
 
 async def deduct_balance(user_id: int, amount_uzs: int) -> bool:
+    # Manfiy summa = balansni OSHIRISH (uzs_balance - (-X)). Bunga yo'l qo'ymaymiz.
+    if amount_uzs < 0:
+        return False
+    if amount_uzs == 0:
+        return True
     if USE_PG:
         pool = await _get_pool()
         async with pool.acquire() as conn:
@@ -381,6 +390,76 @@ async def update_order_status(jap_order_id: int, status: str) -> None:
         await db.commit()
 
 
+async def get_order(jap_order_id: int) -> dict | None:
+    """Buyurtma egasini aniqlash uchun (begona buyurtmaga tegmaslik)."""
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT user_id, uzs_paid, status FROM orders WHERE jap_order_id = $1",
+                jap_order_id,
+            )
+        return dict(row) if row else None
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT user_id, uzs_paid, status FROM orders WHERE jap_order_id = ?",
+            (jap_order_id,),
+        ) as cur:
+            row = await cur.fetchone()
+    return dict(row) if row else None
+
+
+async def refund_order_once(jap_order_id: int, user_id: int, amount_uzs: int) -> bool:
+    """Buyurtma bekor bo'lganda pulni AYNAN BIR MARTA qaytaradi.
+
+    Atomik: `pending` -> `canceled` o'tishi va balansga qo'shish bitta
+    tranzaksiyada. Bot qayta ishga tushsa ham ikki marta qaytarilmaydi.
+    """
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    UPDATE orders SET status = 'canceled'
+                    WHERE jap_order_id = $1 AND user_id = $2 AND status = 'pending'
+                    RETURNING id
+                    """,
+                    jap_order_id, user_id,
+                )
+                if not row:
+                    return False
+                if amount_uzs > 0:
+                    await conn.execute(
+                        "UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2",
+                        amount_uzs, user_id,
+                    )
+        return True
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            cur = await db.execute(
+                "UPDATE orders SET status = 'canceled' WHERE jap_order_id = ? AND user_id = ? AND status = 'pending'",
+                (jap_order_id, user_id),
+            )
+            if cur.rowcount <= 0:
+                await db.rollback()
+                return False
+            if amount_uzs > 0:
+                await db.execute(
+                    "UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?",
+                    (amount_uzs, user_id),
+                )
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+    return True
+
+
 async def get_pending_orders() -> list[dict]:
     """Bot qayta ishga tushganda kuzatishni davom ettirish uchun pending buyurtmalar."""
     if USE_PG:
@@ -469,6 +548,77 @@ async def update_vnum_status(provider_order_id: int, status: str, sms_code: str 
         await db.commit()
 
 
+async def get_vnum_order(provider_order_id: int) -> dict | None:
+    """Raqam buyurtmasining egasi va narxini olish (qaytarish uchun)."""
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT user_id, price_uzs, status FROM vnum_orders WHERE provider_order_id = $1",
+                provider_order_id,
+            )
+        return dict(row) if row else None
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute(
+            "SELECT user_id, price_uzs, status FROM vnum_orders WHERE provider_order_id = ?",
+            (provider_order_id,),
+        ) as cur:
+            row = await cur.fetchone()
+    return dict(row) if row else None
+
+
+async def refund_vnum_once(provider_order_id: int, user_id: int, amount_uzs: int) -> bool:
+    """Virtual raqam uchun pulni AYNAN BIR MARTA qaytaradi (atomik)."""
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    UPDATE vnum_orders SET status = 'refunded'
+                    WHERE provider_order_id = $1 AND user_id = $2
+                      AND status IN ('waiting', 'canceled')
+                    RETURNING id
+                    """,
+                    provider_order_id, user_id,
+                )
+                if not row:
+                    return False
+                if amount_uzs > 0:
+                    await conn.execute(
+                        "UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2",
+                        amount_uzs, user_id,
+                    )
+        return True
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            cur = await db.execute(
+                """
+                UPDATE vnum_orders SET status = 'refunded'
+                WHERE provider_order_id = ? AND user_id = ?
+                  AND status IN ('waiting', 'canceled')
+                """,
+                (provider_order_id, user_id),
+            )
+            if cur.rowcount <= 0:
+                await db.rollback()
+                return False
+            if amount_uzs > 0:
+                await db.execute(
+                    "UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?",
+                    (amount_uzs, user_id),
+                )
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+    return True
+
+
 async def get_pending_vnum_orders() -> list[dict]:
     """Bot restart bo'lganda SMS kuzatuvini tiklash uchun."""
     if USE_PG:
@@ -529,32 +679,61 @@ async def get_admin_stats() -> dict:
 
 
 async def register_referral(user_id: int, referrer_id: int, bonus_uzs: int = 500) -> bool:
+    """Referalni qayd etadi va bonus beradi.
+
+    Himoya: bir foydalanuvchi faqat bir marta referal bo'ladi, o'zini
+    taklif qila olmaydi, va kunlik bonus soni cheklangan (soxta akkaunt).
+    """
     if user_id == referrer_id:
         return False
+    daily_limit = max(1, int(config.REFERRAL_DAILY_BONUS_LIMIT))
+    day_ago = int(time.time()) - 86400
     if USE_PG:
         pool = await _get_pool()
         async with pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT referred_by FROM users WHERE user_id = $1", user_id)
-            if not row or row["referred_by"] is not None:
-                return False
-            ref_exists = await conn.fetchval("SELECT 1 FROM users WHERE user_id = $1", referrer_id)
-            if not ref_exists:
-                return False
-            await conn.execute("UPDATE users SET referred_by = $1 WHERE user_id = $2", referrer_id, user_id)
-            await conn.execute("UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2", bonus_uzs, referrer_id)
+            async with conn.transaction():
+                earned = await conn.fetchval(
+                    "SELECT COUNT(*) FROM users WHERE referred_by = $1 AND created_at >= $2",
+                    referrer_id, day_ago,
+                )
+                if (earned or 0) >= daily_limit:
+                    return False
+                row = await conn.fetchrow("SELECT referred_by FROM users WHERE user_id = $1", user_id)
+                if not row or row["referred_by"] is not None:
+                    return False
+                ref_exists = await conn.fetchval("SELECT 1 FROM users WHERE user_id = $1", referrer_id)
+                if not ref_exists:
+                    return False
+                await conn.execute("UPDATE users SET referred_by = $1 WHERE user_id = $2", referrer_id, user_id)
+                await conn.execute("UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2", bonus_uzs, referrer_id)
         return True
 
     async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute("SELECT referred_by FROM users WHERE user_id = ?", (user_id,)) as cur:
-            row = await cur.fetchone()
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            async with db.execute(
+                "SELECT COUNT(*) FROM users WHERE referred_by = ? AND created_at >= ?",
+                (referrer_id, day_ago),
+            ) as cur:
+                earned = (await cur.fetchone())[0]
+            if earned >= daily_limit:
+                await db.rollback()
+                return False
+            async with db.execute("SELECT referred_by FROM users WHERE user_id = ?", (user_id,)) as cur:
+                row = await cur.fetchone()
             if not row or row[0] is not None:
+                await db.rollback()
                 return False
-        async with db.execute("SELECT 1 FROM users WHERE user_id = ?", (referrer_id,)) as cur:
-            if not await cur.fetchone():
-                return False
-        await db.execute("UPDATE users SET referred_by = ? WHERE user_id = ?", (referrer_id, user_id))
-        await db.execute("UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?", (bonus_uzs, referrer_id))
-        await db.commit()
+            async with db.execute("SELECT 1 FROM users WHERE user_id = ?", (referrer_id,)) as cur:
+                if not await cur.fetchone():
+                    await db.rollback()
+                    return False
+            await db.execute("UPDATE users SET referred_by = ? WHERE user_id = ?", (referrer_id, user_id))
+            await db.execute("UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?", (bonus_uzs, referrer_id))
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
         return True
 
 

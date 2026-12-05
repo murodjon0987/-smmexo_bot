@@ -45,3 +45,16 @@ VNUM_BASE_URL = os.getenv("VNUM_BASE_URL", "https://numbers.net.uz/api").strip()
 VNUM_MAINTENANCE = os.getenv("VNUM_MAINTENANCE", "1").strip().lower() in ("1", "true", "yes", "on")
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 PORT = int(os.getenv("PORT", "10000"))
+
+# --- Himoya / suiiste'mol cheklovlari ---
+# Referal bonusi (so'm) va bir kunda beriladigan maksimal bonus soni.
+# Cheklovsiz bo'lsa, soxta akkauntlar orqali cheksiz pul ishlash mumkin.
+REFERRAL_BONUS_UZS = int(os.getenv("REFERRAL_BONUS_UZS", "500"))
+REFERRAL_DAILY_BONUS_LIMIT = int(os.getenv("REFERRAL_DAILY_BONUS_LIMIT", "20"))
+
+# Buyurtmani tasdiqlashda narx qayta tekshiriladi. Kesh shu soniyadan
+# eski bo'lsa — panelga yangi so'rov yuboriladi (eskirgan narxdan sotmaslik uchun).
+CONFIRM_REFRESH_SECONDS = int(os.getenv("CONFIRM_REFRESH_SECONDS", "60"))
+
+# Bir foydalanuvchi chekni qayta yuborishi mumkin bo'lgan minimal oraliq (soniya).
+TOPUP_COOLDOWN_SECONDS = int(os.getenv("TOPUP_COOLDOWN_SECONDS", "30"))

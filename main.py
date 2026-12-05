@@ -38,6 +38,8 @@ dp = Dispatcher()
 _SERVICES_CACHE: list[dict] = []
 _SERVICES_TS: float = 0.0
 _BY_CAT: dict[str, list[dict]] = {}
+# Chek spam himoyasi: user_id -> oxirgi chek yuborilgan vaqt
+_TOPUP_LAST: dict[int, float] = {}
 
 SERVICES_PER_PAGE = 8
 
@@ -657,6 +659,18 @@ def fmt_uzs(amount: int) -> str:
     return f"{amount:,}".replace(",", " ")
 
 
+def esc(text) -> str:
+    """HTML xavfsiz matn.
+
+    Foydalanuvchi ismi, username'i yoki havolasi to'g'ridan-to'g'ri
+    parse_mode="HTML" xabariga qo'yilsa, ular orqali `<a href=...>`
+    kabi soxta havola yuborish mumkin. Bu funksiya buni to'sadi.
+    """
+    import html as _html
+
+    return _html.escape(str(text if text is not None else ""), quote=False)
+
+
 SPONSOR_CHANNEL = "@my_shaxsiyolam"
 SPONSOR_URL = "https://t.me/my_shaxsiyolam"
 
@@ -700,11 +714,14 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
         ref_str = command.args.replace("ref_", "", 1).strip()
         if ref_str.isdigit():
             ref_id = int(ref_str)
-            if await db.register_referral(message.from_user.id, ref_id, bonus_uzs=500):
+            if await db.register_referral(
+                message.from_user.id, ref_id, bonus_uzs=config.REFERRAL_BONUS_UZS
+            ):
                 try:
                     await bot.send_message(
                         ref_id,
-                        "🎁 <b>Yangi referal!</b> Do'stingiz botga qo'shildi va sizga <b>+500 so'm</b> bonus berildi!",
+                        "🎁 <b>Yangi referal!</b> Do'stingiz botga qo'shildi va sizga "
+                        f"<b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus berildi!",
                         parse_mode="HTML",
                     )
                 except Exception:
@@ -717,7 +734,7 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
         )
         return
     await message.answer(
-        f"👋 Salom, <b>{message.from_user.full_name}</b>!\n\n"
+        f"👋 Salom, <b>{esc(message.from_user.full_name)}</b>!\n\n"
         f"🚀 <b>@{config.BOT_USERNAME}</b> — Telegram, Instagram, TikTok va YouTube uchun tezkor SMM xizmatlari boti.\n\n"
         f"💰 Balansingiz: <b>{fmt_uzs(u['uzs_balance'])} so'm</b>\n"
         "👇 Kerakli bo'limni tanlang:",
@@ -741,7 +758,8 @@ async def btn_referral(message: types.Message, state: FSMContext):
     ref_link = f"https://t.me/{config.BOT_USERNAME}?start=ref_{uid}"
     await message.answer(
         "👥 <b>Do'stlarni taklif qiling va pul ishlang!</b>\n\n"
-        "Har bir taklif qilgan do'stingiz uchun balansingizga <b>+500 so'm</b> bonus tushadi!\n\n"
+        "Har bir taklif qilgan do'stingiz uchun balansingizga <b>+"
+        f"{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus tushadi!\n\n"
         f"🔗 <b>Sizning taklif havolangiz:</b>\n<code>{ref_link}</code>\n\n"
         f"📊 <b>Taklif qilgan do'stlaringiz:</b> <b>{cnt} kishi</b>",
         reply_markup=main_kb(),
@@ -794,6 +812,19 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
     user_id = message.from_user.id
     username = f"@{message.from_user.username}" if message.from_user.username else message.from_user.full_name
 
+    # Spam himoyasi: bir foydalanuvchi tez-tez chek yuborib adminni charchatmasin
+    now = time.time()
+    last = _TOPUP_LAST.get(user_id, 0.0)
+    if now - last < max(0, config.TOPUP_COOLDOWN_SECONDS):
+        wait = int(max(1, config.TOPUP_COOLDOWN_SECONDS - (now - last)))
+        await message.answer(
+            f"⏳ Iltimos, {wait} soniyadan keyin qayta yuboring.\n"
+            "Chemingiz ko'rib chiqilmoqda.",
+            reply_markup=main_kb(),
+        )
+        return
+    _TOPUP_LAST[user_id] = now
+
     pay_id = await db.create_topup(user_id, 0)
     await state.clear()
 
@@ -814,7 +845,7 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
     )
     caption = (
         f"💳 <b>Yangi to'lov cheki #{pay_id}</b>\n\n"
-        f"👤 Foydalanuvchi: {username} (<code>{user_id}</code>)\n"
+        f"👤 Foydalanuvchi: {esc(username)} (<code>{user_id}</code>)\n"
         "👇 Chekdagi summani ko'rib, tasdiqlang:"
     )
     for admin_id in config.ADMIN_IDS:
@@ -1155,7 +1186,7 @@ async def _show_platform(message, idx: int, edit: bool = True, page: int = 0):
     rows.append([_btn("🔙 Orqaga", "catpage:0", "primary")])
 
     text = (
-        f"{label} — <b>{plat}</b>\n\n"
+        f"{esc(label)} — <b>{esc(plat)}</b>\n\n"
         f"📦 Jami xizmatlar: <b>{total}</b> ta\n"
         f"Bo'limlar: <b>{len(names)}</b> ta · Sahifa: <b>{page+1}/{pages}</b>\n\n"
         "Bo'limni tanlang 👇"
@@ -1226,7 +1257,7 @@ async def cb_group(callback: types.CallbackQuery):
     rows.append([_btn("🔙 Orqaga", f"plat:{pidx}", "primary")])
 
     text = (
-        f"{g_label} · <b>{plat}</b>\n\n"
+        f"{esc(g_label)} · <b>{esc(plat)}</b>\n\n"
         f"Xizmatlar: <b>{len(services)}</b> ta · Sahifa: <b>{page+1}/{pages}</b>\n"
         "Narxlar 1 000 ta uchun ko'rsatilgan 👇"
     )
@@ -1263,7 +1294,7 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         else f"💰 <b>Narxi:</b> {fmt_uzs(uzs_1k)} so'm (1 000 ta uchun)"
     )
     await callback.message.answer(
-        f"📌 <b>{uz_name}</b>\n\n"
+        f"📌 <b>{esc(uz_name)}</b>\n\n"
         f"{price_line}\n"
         f"📉 <b>Min:</b> {srv.get('min')} | 📈 <b>Max:</b> {srv.get('max')}\n"
         f"⏱ <b>Boshlanish vaqti:</b> 0–1 soat ichida\n"
@@ -1326,9 +1357,9 @@ async def step_link(message: types.Message, state: FSMContext):
     )
     await message.answer(
         "🧾 <b>Buyurtmani tasdiqlaysizmi?</b>\n\n"
-        f"📌 <b>Xizmat:</b> {data['service_name']}\n"
+        f"📌 <b>Xizmat:</b> {esc(data['service_name'])}\n"
         f"🔢 <b>Miqdor:</b> {qty} ta\n"
-        f"🔗 <b>Havola:</b> {link}\n"
+        f"🔗 <b>Havola:</b> {esc(link)}\n"
         f"{sum_line}",
         reply_markup=ikb,
         parse_mode="HTML",
@@ -1357,7 +1388,17 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
     # Panel bizdan yechadigan narx oshgan bo'lsa, eski (arzon) narxdan SOTMAYMIZ.
     fresh = None
     try:
-        services = await get_cached_services()
+        services = None
+        # Kesh eskirgan bo'lsa — panelga MAJBURIY so'rov (eskirgan narxdan sotmaslik).
+        # Panel javob bermasa — eski kesh bilan davom etamiz (buyurtmani to'xtatmaymiz).
+        if time.time() - _SERVICES_TS > max(0, config.CONFIRM_REFRESH_SECONDS):
+            try:
+                services = await reload_services()
+            except Exception as e:
+                logger.warning(f"tasdiqlashda panelga ulanish xato, kesh ishlatiladi: {e}")
+                services = _SERVICES_CACHE or await get_cached_services()
+        else:
+            services = await get_cached_services()
         fresh = next(
             (x for x in services if int(x.get("service", 0)) == int(data["service_id"])),
             None,
@@ -1409,7 +1450,7 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
         await callback.answer()
         await callback.message.edit_text(
             f"{new_line}\n\n"
-            f"📌 Xizmat: {data['service_name']}\n"
+            f"📌 Xizmat: {esc(data['service_name'])}\n"
             f"🔢 Miqdor: <b>{qty} ta</b>\n\n"
             "<i>Panel narxi o'zgargani uchun yangilandi. Tasdiqlaysizmi?</i>",
             reply_markup=ikb,
@@ -1494,11 +1535,10 @@ async def btn_my_orders(message: types.Message, state: FSMContext):
     lines = ["📦 <b>Oxirgi buyurtmalaringiz:</b>\n"]
     refill_btns = []
     for o in orders:
-        paid = int(o["uzs_paid"] or 0)
-        paid_txt = "🎁 BEPUL" if paid == 0 else f"{fmt_uzs(paid)} so'm"
+        paid_txt = fmt_price(int(o["uzs_paid"] or 0))
         lines.append(
-            f"• <code>#{o['jap_order_id']}</code> | {o['service_name'][:26]} | "
-            f"{o['quantity']} ta | {paid_txt} | {o['status']}"
+            f"• <code>#{o['jap_order_id']}</code> | {esc(str(o['service_name'])[:26])} | "
+            f"{o['quantity']} ta | {paid_txt} | {esc(o['status'])}"
         )
         refill_btns.append(
             InlineKeyboardButton(text=f"♻️ Refill #{o['jap_order_id']}", callback_data=f"refill:{o['jap_order_id']}")
@@ -1513,7 +1553,16 @@ async def btn_my_orders(message: types.Message, state: FSMContext):
 
 @dp.callback_query(F.data.startswith("refill:"))
 async def cb_refill_order(callback: types.CallbackQuery):
-    jap_order_id = int(callback.data.split(":", 1)[1])
+    try:
+        jap_order_id = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Xato so'rov.", show_alert=True)
+        return
+    # Egalik tekshiruvi: faqat o'z buyurtmangizni tiklaysiz
+    order = await db.get_order(jap_order_id)
+    if not order or int(order["user_id"]) != callback.from_user.id:
+        await callback.answer("⛔ Bu buyurtma sizga tegishli emas.", show_alert=True)
+        return
     try:
         res = await jap_api.refill_order(jap_order_id)
         if isinstance(res, dict) and res.get("error"):
@@ -1765,6 +1814,10 @@ def _vnum_price_uzs(cost_rub: float) -> int:
 
 # Yopilgan virtual raqam buyurtmalari — pul ikki marta qaytarilmasligi uchun
 _VNUM_DONE: set[int] = set()
+# Buyurtma ID -> egasi (begona foydalanuvchi tegmasligi uchun)
+_VNUM_OWNER: dict[int, int] = {}
+# Bir vaqtda ikki marta sotib olishdan himoya
+_VNUM_BUSY: set[int] = set()
 
 
 def _vnum_products_kb() -> InlineKeyboardMarkup:
@@ -1911,7 +1964,7 @@ async def cb_vnum_service(callback: types.CallbackQuery):
         rows.append([
             InlineKeyboardButton(
                 text=f"{_vnum_country_label(code)} — {fmt_uzs(uzs_price)} so'm",
-                callback_data=f"vbuy:{product}:{code}:{uzs_price}",
+                callback_data=f"vbuy:{product}:{code}",
             )
         ])
     rows.append([InlineKeyboardButton(text="🔙 Orqaga", callback_data="vnum_back")])
@@ -1945,8 +1998,12 @@ async def cb_vnum_back(callback: types.CallbackQuery):
 
 @dp.callback_query(F.data.startswith("vbuy:"))
 async def cb_vnum_buy(callback: types.CallbackQuery):
-    _, product, country, price_str = callback.data.split(":", 3)
-    uzs_price = int(price_str)
+    """Raqam sotib olish. NARX faqat serverda hisoblanadi — callback'ga ishonmaymiz."""
+    parts = callback.data.split(":")
+    if len(parts) < 3:
+        await callback.answer("Xato so'rov.", show_alert=True)
+        return
+    product, country = parts[1], parts[2]
     user_id = callback.from_user.id
 
     if config.VNUM_MAINTENANCE:
@@ -1957,70 +2014,136 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
         await callback.answer("⚠️ Virtual raqamlar hozircha o'chirilgan (admin sozlashi kerak).", show_alert=True)
         return
 
-    bal = await db.get_balance(user_id)
-    if bal < uzs_price:
-        await callback.answer(f"❌ Balans yetarli emas! Kerak: {fmt_uzs(uzs_price)} so'm", show_alert=True)
-        return
-
+    # --- NARXNI SERVERDA QAYTA HISOBLAYMIZ ---
+    # Foydalanuvchi callback'idagi narxga HECH QACHON ishonmaymiz.
     try:
-        res = await fivesim_api.buy_number(country, product)
+        prices = await fivesim_api.get_prices(product)
     except Exception as e:
-        logger.exception(f"5SIM buy xato: {e}")
-        res = {"error": str(e)}
-
-    if not isinstance(res, dict) or res.get("error") or not res.get("id"):
-        err = ""
-        if isinstance(res, dict):
-            err = str(res.get("error") or "")
-        alert = "⚠️ Hozircha bu davlatda bo'sh raqam yo'q. Boshqasini tanlang."
-        if "no free phones" in err.lower() or "no numbers" in err.lower():
-            alert = "⚠️ Bu davlatda raqam tugagan. Boshqa davlat tanlang."
-        elif "balance" in err.lower():
-            logger.error(f"5SIM balans tugadi: {err}")
-            alert = "⚠️ Texnik xatolik. Admin xabardor qilindi."
-            for aid in config.ADMIN_IDS:
-                try:
-                    await bot.send_message(aid, f"⚠️ 5SIM balans/xato: <code>{err[:200]}</code>", parse_mode="HTML")
-                except Exception:
-                    pass
-        await callback.answer(alert, show_alert=True)
+        logger.warning(f"5SIM narx olish xato: {e}")
+        await callback.answer("⚠️ Narxni tekshirib bo'lmadi. Keyinroq urinib ko'ring.", show_alert=True)
         return
 
-    order_id = res["id"]
-    phone = res.get("phone", "")
-    if not await db.deduct_balance(user_id, uzs_price):
+    # Narx AYNAN tanlangan davlat uchun hisoblanadi (eng arzon davlat emas!)
+    product_data = prices.get(product, {}) if isinstance(prices, dict) else {}
+    country_data = product_data.get(country, {}) if isinstance(product_data, dict) else {}
+    min_cost_rub = None
+    for op_info in (country_data or {}).values():
+        if not isinstance(op_info, dict):
+            continue
         try:
-            await fivesim_api.cancel_order(order_id)
-        except Exception:
-            pass
-        await callback.answer("❌ Balans yetarli emas!", show_alert=True)
+            count = int(op_info.get("count", 0))
+            cost = float(op_info.get("cost", 0))
+        except (TypeError, ValueError):
+            continue
+        if count <= 0 or cost <= 0:
+            continue
+        if min_cost_rub is None or cost < min_cost_rub:
+            min_cost_rub = cost
+
+    if min_cost_rub is None:
+        await callback.answer(
+            "⚠️ Bu davlatda raqam tugagan. Boshqa davlat tanlang.", show_alert=True
+        )
         return
 
-    ikb = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="✅ Kod keldi / Tugatish", callback_data=f"vfinish:{order_id}")],
-            [InlineKeyboardButton(text="❌ Bekor qilish (pul qaytariladi)", callback_data=f"vcancel:{order_id}:{uzs_price}")],
-        ]
-    )
-    prod_label = dict(VNUM_PRODUCTS).get(product, product.capitalize())
-    await callback.message.edit_text(
-        f"✅ <b>Raqam olindi!</b>\n\n"
-        f"📱 Xizmat: <b>{prod_label}</b>\n"
-        f"🌍 Davlat: <b>{_vnum_country_label(country)}</b>\n"
-        f"📞 Raqam: <code>{phone}</code>\n"
-        f"💰 Narxi: <b>{fmt_uzs(uzs_price)} so'm</b>\n\n"
-        "⏳ <i>SMS-kod kelishini kutyapman (avtomatik yuboriladi)...</i>\n"
-        "<i>Kod kelgach «Tugatish» ni bosing yoki bekor qiling.</i>",
-        reply_markup=ikb,
-        parse_mode="HTML",
-    )
-    asyncio.create_task(_watch_vnum_sms(order_id, user_id, phone, uzs_price))
-    await callback.answer()
+    uzs_price = _vnum_price_uzs(min_cost_rub)
+
+    # Ketma-ket ikki marta bosishdan himoya (ikki raqam sotib olinmasin)
+    if user_id in _VNUM_BUSY:
+        await callback.answer("⏳ Oldingi so'rov bajarilmoqda...", show_alert=True)
+        return
+    _VNUM_BUSY.add(user_id)
+    try:
+        bal = await db.get_balance(user_id)
+        if bal < uzs_price:
+            await callback.answer(
+                f"❌ Balans yetarli emas! Kerak: {fmt_uzs(uzs_price)} so'm", show_alert=True
+            )
+            return
+
+        try:
+            res = await fivesim_api.buy_number(country, product)
+        except Exception as e:
+            logger.exception(f"5SIM buy xato: {e}")
+            res = {"error": str(e)}
+
+        if not isinstance(res, dict) or res.get("error") or not res.get("id"):
+            err = ""
+            if isinstance(res, dict):
+                err = str(res.get("error") or "")
+            alert = "⚠️ Hozircha bu davlatda bo'sh raqam yo'q. Boshqasini tanlang."
+            if "no free phones" in err.lower() or "no numbers" in err.lower():
+                alert = "⚠️ Bu davlatda raqam tugagan. Boshqa davlat tanlang."
+            elif "balance" in err.lower():
+                logger.error("5SIM balans tugadi")
+                alert = "⚠️ Texnik xatolik. Admin xabardor qilindi."
+                for aid in config.ADMIN_IDS:
+                    try:
+                        await bot.send_message(
+                            aid,
+                            "⚠️ 5SIM balans/xatolik. <code>/fivesim</code> bilan tekshiring.",
+                            parse_mode="HTML",
+                        )
+                    except Exception:
+                        pass
+            await callback.answer(alert, show_alert=True)
+            return
+
+        order_id = int(res["id"])
+        phone = res.get("phone", "")
+        if not await db.deduct_balance(user_id, uzs_price):
+            try:
+                await fivesim_api.cancel_order(order_id)
+            except Exception:
+                pass
+            await callback.answer("❌ Balans yetarli emas!", show_alert=True)
+            return
+
+        # Egalikni eslab qolamiz — boshqa foydalanuvchi bu buyurtmaga tegmasin
+        _VNUM_OWNER[order_id] = user_id
+        try:
+            await db.create_vnum_order(
+                user_id, order_id, product, product, country, phone, uzs_price
+            )
+        except Exception as e:
+            logger.warning(f"vnum_orders yozilmadi: {e}")
+
+        ikb = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="✅ Kod keldi / Tugatish", callback_data=f"vfinish:{order_id}")],
+                [InlineKeyboardButton(text="❌ Bekor qilish", callback_data=f"vcancel:{order_id}")],
+            ]
+        )
+        prod_label = dict(VNUM_PRODUCTS).get(product, product.capitalize())
+        await callback.message.edit_text(
+            f"✅ <b>Raqam olindi!</b>\n\n"
+            f"📱 Xizmat: <b>{prod_label}</b>\n"
+            f"🌍 Davlat: <b>{_vnum_country_label(country)}</b>\n"
+            f"📞 Raqam: <code>{esc(phone)}</code>\n"
+            f"💰 Narxi: <b>{fmt_uzs(uzs_price)} so'm</b>\n\n"
+            "⏳ <i>SMS-kod kelishini kutyapman (avtomatik yuboriladi)...</i>\n"
+            "<i>Kod kelgach «Tugatish» ni bosing yoki bekor qiling.</i>",
+            reply_markup=ikb,
+            parse_mode="HTML",
+        )
+        asyncio.create_task(_watch_vnum_sms(order_id, user_id, phone, uzs_price))
+        await callback.answer()
+    finally:
+        _VNUM_BUSY.discard(user_id)
 
 
 @dp.callback_query(F.data.startswith("vfinish:"))
 async def cb_vnum_finish(callback: types.CallbackQuery):
-    order_id = int(callback.data.split(":", 1)[1])
+    try:
+        order_id = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Xato so'rov.", show_alert=True)
+        return
+    # Egalik: faqat o'z raqamingizni yakunlaysiz
+    owner = _VNUM_OWNER.get(order_id)
+    if owner is not None and owner != callback.from_user.id:
+        await callback.answer("⛔ Bu raqam sizga tegishli emas.", show_alert=True)
+        return
     if order_id in _VNUM_DONE:
         await callback.answer("Bu buyurtma allaqachon yopilgan.", show_alert=True)
         return
@@ -2035,12 +2158,33 @@ async def cb_vnum_finish(callback: types.CallbackQuery):
 
 @dp.callback_query(F.data.startswith("vcancel:"))
 async def cb_vnum_cancel(callback: types.CallbackQuery):
-    _, oid_str, price_str = callback.data.split(":", 2)
-    order_id = int(oid_str)
-    uzs_price = int(price_str)
+    """Bekor qilish. Narx DB'dan olinadi — callback'ga ishonmaymiz.
+
+    Xavfsizlik: avval narx callback'dan olinardi — foydalanuvchi istalgan
+    summani yozib, cheksiz pul olardi. Endi faqat DB'dagi haqiqiy narx
+    qaytariladi va faqat o'z buyurtmasi uchun.
+    """
+    try:
+        order_id = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Xato so'rov.", show_alert=True)
+        return
+    user_id = callback.from_user.id
+
     if order_id in _VNUM_DONE:
         await callback.answer("Bu buyurtma allaqachon yopilgan.", show_alert=True)
         return
+
+    # Egalik va narx — faqat DB'dan
+    rec = None
+    try:
+        rec = await db.get_vnum_order(order_id)
+    except Exception as e:
+        logger.warning(f"vnum order o'qish xato: {e}")
+    if rec is not None and int(rec["user_id"]) != user_id:
+        await callback.answer("⛔ Bu raqam sizga tegishli emas.", show_alert=True)
+        return
+
     _VNUM_DONE.add(order_id)  # watcher ikkinchi marta pul qaytarmasin
     try:
         res = await fivesim_api.cancel_order(order_id)
@@ -2049,11 +2193,27 @@ async def cb_vnum_cancel(callback: types.CallbackQuery):
         _VNUM_DONE.discard(order_id)
         await callback.answer("⚠️ Bekor qilishda xatolik. Keyinroq urinib ko'ring.", show_alert=True)
         return
+
     if isinstance(res, dict) and res.get("status") == "CANCELED":
-        await db.add_balance(callback.from_user.id, uzs_price)
-        await callback.message.edit_text(
-            f"♻️ Buyurtma bekor qilindi va <b>{fmt_uzs(uzs_price)} so'm</b> balansingizga qaytarildi."
-        )
+        amount = int(rec["price_uzs"] or 0) if rec else 0
+        refunded = False
+        try:
+            refunded = await db.refund_vnum_once(order_id, user_id, amount)
+        except Exception as e:
+            logger.exception(f"vnum refund xato: {e}")
+        if refunded and amount > 0:
+            text = (
+                "♻️ <b>Buyurtma bekor qilindi.</b>\n\n"
+                f"<b>{fmt_uzs(amount)} so'm</b> balansingizga qaytarildi."
+            )
+        elif refunded:
+            text = "♻️ <b>Buyurtma bekor qilindi.</b>"
+        else:
+            text = (
+                "♻️ <b>Buyurtma bekor qilindi.</b>\n\n"
+                "<i>Agar pul yechilgan bo'lsa, admin tekshiradi.</i>"
+            )
+        await callback.message.edit_text(text)
     else:
         _VNUM_DONE.discard(order_id)
         await callback.answer(
@@ -2074,11 +2234,15 @@ async def _watch_vnum_sms(order_id: int, user_id: int, phone: str, uzs_price: in
             sms_list = res.get("sms") or []
             if sms_list:
                 code = sms_list[-1].get("code") or sms_list[-1].get("text", "")
+                try:
+                    await db.update_vnum_status(order_id, "received", str(code)[:64])
+                except Exception:
+                    pass
                 await bot.send_message(
                     user_id,
                     f"📩 <b>SMS-kod keldi!</b>\n\n"
-                    f"📞 Raqam: <code>{phone}</code>\n"
-                    f"🔑 Kod: <code>{code}</code>",
+                    f"📞 Raqam: <code>{esc(phone)}</code>\n"
+                    f"🔑 Kod: <code>{esc(code)}</code>",
                     parse_mode="HTML",
                 )
                 return
@@ -2086,12 +2250,18 @@ async def _watch_vnum_sms(order_id: int, user_id: int, phone: str, uzs_price: in
                 if order_id in _VNUM_DONE:
                     return
                 _VNUM_DONE.add(order_id)
-                await db.add_balance(user_id, uzs_price)
-                await bot.send_message(
-                    user_id,
-                    f"⌛ Vaqt tugadi ({phone}). <b>{fmt_uzs(uzs_price)} so'm</b> balansingizga qaytarildi.",
-                    parse_mode="HTML",
-                )
+                refunded = False
+                try:
+                    refunded = await db.refund_vnum_once(order_id, user_id, uzs_price)
+                except Exception as e:
+                    logger.warning(f"vnum refund (watcher) xato: {e}")
+                if refunded:
+                    await bot.send_message(
+                        user_id,
+                        f"⌛ Vaqt tugadi ({esc(phone)}). <b>{fmt_uzs(uzs_price)} so'm</b> "
+                        "balansingizga qaytarildi.",
+                        parse_mode="HTML",
+                    )
                 return
         except Exception:
             pass
@@ -2123,7 +2293,7 @@ async def cmd_fivesim(message: types.Message):
         except (TypeError, ValueError):
             pass
     except Exception as e:
-        lines.append(f"❌ Profil olinmadi: <code>{e}</code>")
+        lines.append(f"❌ Profil olinmadi: <code>{esc(e)}</code>")
     lines.append(f"\n💱 RUB_TO_UZS: <b>{config.RUB_TO_UZS}</b>")
     lines.append(f"📈 VNUM_MARKUP: <b>{config.VNUM_MARKUP_PERCENT}%</b>")
     await message.answer("\n".join(lines), parse_mode="HTML")
@@ -2169,7 +2339,7 @@ async def cmd_sync(message: types.Message, state: FSMContext):
         logger.exception(f"sync error: {e}")
         await status_msg.edit_text(
             "⚠️ <b>Xizmatlarni yuklab bo'lmadi.</b>\n\n"
-            f"<code>{e}</code>\n\n"
+            f"<code>{esc(e)}</code>\n\n"
             "JAP_API_URL va JAP_API_KEY ni tekshiring.",
             parse_mode="HTML",
         )
@@ -2290,7 +2460,7 @@ async def cmd_diag(message: types.Message, state: FSMContext):
                 )
             )
     except Exception as e:
-        lines.append(f"\n❌ Xato: <code>{e}</code>")
+        lines.append(f"\n❌ Xato: <code>{esc(e)}</code>")
 
     try:
         bal = await jap_api.get_balance()
@@ -2298,7 +2468,7 @@ async def cmd_diag(message: types.Message, state: FSMContext):
             f"\n💰 Panel balansi: <b>{bal.get('balance', '?')} {bal.get('currency', '')}</b>"
         )
     except Exception as e:
-        lines.append(f"\n💰 Panel balansi olinmadi: <code>{e}</code>")
+        lines.append(f"\n💰 Panel balansi olinmadi: <code>{esc(e)}</code>")
 
     await message.answer("\n".join(lines), parse_mode="HTML")
 
@@ -2315,7 +2485,7 @@ async def cmd_users(message: types.Message):
     for u in users:
         uname = f"@{u['username']}" if u.get("username") else u.get("full_name", "Noma'lum")
         lines.append(
-            f"• <code>{u['user_id']}</code> | {uname} | Balans: <b>{fmt_uzs(u['uzs_balance'])}</b> | Kirim: <b>{fmt_uzs(u['total_topup'])} so'm</b>"
+            f"• <code>{u['user_id']}</code> | {esc(uname)} | Balans: <b>{fmt_uzs(u['uzs_balance'])}</b> | Kirim: <b>{fmt_uzs(u['total_topup'])} so'm</b>"
         )
     await message.answer("\n".join(lines), parse_mode="HTML")
 
@@ -2334,10 +2504,24 @@ async def cmd_addbal(message: types.Message):
     except ValueError:
         await message.answer("❌ ID va summa raqam bo'lishi kerak.")
         return
-    await db.add_balance(uid, amount)
+    if amount == 0:
+        await message.answer("❌ Summa 0 bo'lmasligi kerak.", parse_mode="HTML")
+        return
+    if amount > 0:
+        await db.add_balance(uid, amount)
+    else:
+        # Ayirish: atomik, balans manfiyga tushmaydi
+        if not await db.deduct_balance(uid, -amount):
+            await message.answer(
+                f"⚠️ <code>{uid}</code> balansida yetarli mablag' yo'q "
+                f"(joriy: {fmt_uzs(await db.get_balance(uid))} so'm).",
+                parse_mode="HTML",
+            )
+            return
     new_bal = await db.get_balance(uid)
+    sign = "+" if amount > 0 else ""
     await message.answer(
-        f"✅ <code>{uid}</code> balansiga <b>{fmt_uzs(amount)} so'm</b> qo'shildi.\n"
+        f"✅ <code>{uid}</code> balansi <b>{sign}{fmt_uzs(abs(amount))} so'm</b> o'zgardi.\n"
         f"💳 Yangi balans: <b>{fmt_uzs(new_bal)} so'm</b>",
         parse_mode="HTML",
     )
@@ -2396,7 +2580,7 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                     user_id,
                     f"🎉 <b>To'liq xizmat bajarildi!</b>\n\n"
                     f"🆔 Buyurtma: <code>#{jap_order_id}</code>\n"
-                    f"📌 Xizmat: {service_name}\n"
+                    f"📌 Xizmat: {esc(service_name)}\n"
                     f"🔢 Miqdor: <b>{qty} ta</b>\n\n"
                     "🔥 <i>Natija yoqdimi? Sahifangizni yanada tezroq o'stirish va trendga chiqarish uchun yana buyurtma berishingiz mumkin!</i> 👇",
                     reply_markup=main_kb(),
@@ -2404,9 +2588,12 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                 )
                 return
             if status in ("canceled", "refunded"):
-                await db.update_order_status(jap_order_id, "canceled")
+                # Atomik va bir martalik qaytarish: ikki marta pul tushmaydi
+                refunded = await db.refund_order_once(jap_order_id, user_id, uzs_paid)
+                if not refunded:
+                    # allaqachon yopilgan/qaytarilgan — xabar yubormaymiz
+                    return
                 if uzs_paid > 0:
-                    await db.add_balance(user_id, uzs_paid)
                     refund_line = f"💰 <b>{fmt_uzs(uzs_paid)} so'm</b> balansingizga avtomatik qaytarildi."
                 else:
                     refund_line = "🎁 Bu bepul buyurtma edi — pul yechilmagan."
@@ -2414,7 +2601,7 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                     user_id,
                     f"♻️ <b>Buyurtma bekor qilindi!</b>\n\n"
                     f"🆔 Buyurtma: <code>#{jap_order_id}</code>\n"
-                    f"📌 Xizmat: {service_name}\n"
+                    f"📌 Xizmat: {esc(service_name)}\n"
                     f"{refund_line}",
                     reply_markup=main_kb(),
                     parse_mode="HTML",
@@ -2466,6 +2653,20 @@ async def main():
             logger.info(f"{len(pending)} ta tugallanmagan buyurtma kuzatuvga olindi")
     except Exception as e:
         logger.warning(f"pending buyurtmalarni tiklash xato: {e}")
+    # Virtual raqam buyurtmalarini ham tiklaymiz (restart bo'lsa SMS/pul yo'qolmasin)
+    try:
+        vpending = await db.get_pending_vnum_orders()
+        for o in vpending:
+            oid = int(o["provider_order_id"])
+            uid = int(o["user_id"])
+            _VNUM_OWNER[oid] = uid
+            asyncio.create_task(
+                _watch_vnum_sms(oid, uid, str(o["phone"] or ""), int(o["price_uzs"] or 0))
+            )
+        if vpending:
+            logger.info(f"{len(vpending)} ta virtual raqam kuzatuvga olindi")
+    except Exception as e:
+        logger.warning(f"vnum buyurtmalarni tiklash xato: {e}")
     # Katalogni panel bilan fonda avtomatik sinxronlash
     asyncio.create_task(auto_refresh_loop())
     logger.info(

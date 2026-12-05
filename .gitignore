@@ -19,8 +19,10 @@ services_dump.json
 *.png
 *.webp
 
-# Lokal yordamchi skriptlar (repoga kerak emas)
-_clean_dead.py_test_result.txt
+# Lokal yordamchi skriptlar va natijalar (repoga kerak emas)
+_clean_dead.py
+_test_result.txt
+_*.py
 push.bat
 test.bat
 deploy.bat
