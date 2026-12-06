@@ -277,6 +277,23 @@ def check_pricing():
     ) == "USD", "median dollar bo'lsa USD bo'lishi kerak"
     assert main.detect_catalog_currency([]) == "UZS", "bo'sh katalog xavfsiz bo'lishi kerak"
 
+    # --- PANEL_CURRENCY xato qo'yilsa ham narx shishmasligi kerak ---
+    # Eng xavfli stsenariy: kimdir .env da PANEL_CURRENCY=USD qo'yib qo'ysa,
+    # katalog esa so'mda. Avval butun narx 12 800 ga ko'payardi.
+    import config as _cfg
+
+    _saved = _cfg.PANEL_CURRENCY
+    try:
+        _cfg.PANEL_CURRENCY = "USD"
+        cur = main.detect_catalog_currency([{"rate": r} for r in (13000, 25000, 20, 13000)])
+        assert cur == "UZS", f"xato USD sozlamasi rad etilmadi: {cur}"
+        _cfg.PANEL_CURRENCY = "UZS"
+        cur = main.detect_catalog_currency([{"rate": r} for r in (0.9, 1.2, 0.5)])
+        assert cur == "USD", f"xato UZS sozlamasi rad etilmadi: {cur}"
+    finally:
+        _cfg.PANEL_CURRENCY = _saved
+    print("[OK] valyuta himoyasi: .env xato bo'lsa ham narx shishmaydi")
+
     # --- BEPUL xizmatlar (panelda rate = 0.00) ---
     assert main.calc_uzs_price(0, 1000) == 0, "rate=0 bepul bo'lishi kerak"
     assert main.calc_uzs_price("0.00", 50) == 0
@@ -286,8 +303,31 @@ def check_pricing():
     assert main.is_free_rate("20.00") is False
     # haqiqiy xizmat narxi 0 ga tushib qolmasligi
     assert main.calc_uzs_price(20, 1000) > 0
+
+    # --- BUZUQ PANEL MA'LUMOTI (crash bo'lmasligi va pul himoyasi) ---
+    # Panel `rate` uchun kutilmagan qiymat qaytarsa bot yiqilmasligi kerak.
+    # Muhim: bunday xizmat "BEPUL" deb ko'rsatilsa, panel pul yechib qoladi.
+    for bad in ("abc", {}, [], float("nan"), float("inf"), -50):
+        p = main.calc_uzs_price(bad, 1000)
+        assert p == 100, f"buzuq rate {bad!r} -> {p} (100 kutilgan)"
+        assert main.is_free_rate(bad) is False, f"buzuq rate {bad!r} BEPUL deb olinmasin"
+    # qty ham buzuq bo'lishi mumkin — 1 ta deb olinadi (xavfsiz)
+    assert main.calc_uzs_price(13000, None) == 100
+    assert main.calc_uzs_price(13000, "abc") == 100
+    assert main.calc_uzs_price(13000, 0) == 100
+    # normal qty esa to'g'ri hisoblanadi
+    assert main.calc_uzs_price(13000, 1000) == 22100
+
+    # katalog `_srv_rate` ham xuddi shu qoidaga bo'ysunishi kerak:
+    # aks holda katalog "BEPUL", detal esa 100 so'm ko'rsatadi.
+    for bad in ("abc", {}, [], float("nan")):
+        assert main._srv_rate({"rate": bad}) == main.INVALID_RATE, bad
+        assert not main.is_free_rate(main._srv_rate({"rate": bad})), bad
+    assert main._srv_rate({"rate": None}) == 0.0
+
     print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 20 so'm -> {p_cheap} so'm "
-          f"(shishmaydi), 0.90$ -> {p_usd} so'm, rate=0 -> BEPUL")
+          f"(shishmaydi), 0.90$ -> {p_usd} so'm, rate=0 -> BEPUL, "
+          f"buzuq rate -> 100 so'm")
 
 
 def check_menu_buttons():

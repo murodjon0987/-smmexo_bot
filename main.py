@@ -564,6 +564,9 @@ _CATALOG_TS: float = 0.0
 # Narx hisoblashda ishlatiladi: bitta arzon xizmat butun panelni "dollar"
 # deb hisoblashiga yo'l qo'ymaydi.
 _CATALOG_CURRENCY: str = "UZS"
+# Panel `rate` ni o'qib bo'lmaganda ishlatiladigan belgi. Manfiy qiymat:
+# `is_free_rate` uni BEPUL demaydi, `calc_uzs_price` esa 100 so'm qaytaradi.
+INVALID_RATE: float = -1.0
 
 
 def _detect_group(name: str) -> str:
@@ -840,13 +843,12 @@ def _build_catalog(services: list[dict]):
     # xizmat uchun alohida taxmin qilish narxni 12 800 barobar shishirib
     # yuborardi (20 so'mlik Reels ko'rishlar -> 435 200 so'm).
     _CATALOG_CURRENCY = detect_catalog_currency(services)
-    # Diagnostika: agar narxlar juda aralash bo'lsa (masalan, "dollar" va
-    # "so'm" aralashib ketgan panel), logga yozamiz — keyin /diag da ko'rinadi.
+    # Diagnostika: katalog valyutasi va "aralash" ko'rinadigan arzon narxlar.
     _small = sum(1 for s in services if 0 < _srv_rate(s) < 100)
-    if _small and len(services) >= 20 and _small / len(services) < 0.15:
+    if _small:
         logger.info(
             f"Katalog valyutasi: {_CATALOG_CURRENCY} (median asosida). "
-            f"{_small} ta xizmat 100 dan arzon — ular ham so'mda hisoblanadi."
+            f"{_small} ta xizmat 100 dan arzon — ular ham {_CATALOG_CURRENCY} da hisoblanadi."
         )
     groups: dict[str, list[dict]] = {}
     tree: dict[str, dict[str, list[dict]]] = {}
@@ -888,10 +890,24 @@ def _build_catalog(services: list[dict]):
 
 
 def _srv_rate(s: dict) -> float:
-    try:
-        return float(s.get("rate", 0) or 0)
-    except (TypeError, ValueError):
+    """Xizmat `rate` ini xavfsiz float'ga aylantiradi.
+
+    Noto'g'ri qiymat (matn, dict, list) uchun 0.0 EMAS, `INVALID_RATE`
+    qaytariladi — aks holda katalog "BEPUL" ko'rsatib, `calc_uzs_price`
+    esa 100 so'm yechardi. Ikkalasi bir xil qoidaga bo'ysunishi shart.
+    """
+    val = s.get("rate", 0)
+    if val is None:
         return 0.0
+    if isinstance(val, str) and not val.strip():
+        return 0.0
+    try:
+        r = float(val)
+    except (TypeError, ValueError):
+        return INVALID_RATE
+    if r != r or r in (float("inf"), float("-inf")):
+        return INVALID_RATE
+    return r
 
 
 def _trim(text: str, limit: int = 60) -> str:
@@ -1039,11 +1055,16 @@ def detect_catalog_currency(services: list[dict]) -> str:
     Qoida: narxlarning MEDIANASI 1 000 dan katta bo'lsa — panel so'mda.
     Median tasodifiy arzon/qimmat xizmatlarga chidamli, shuning uchun
     ishonchli. PANEL_CURRENCY qo'lda "USD"/"UZS" qilib belgilansa —
-    o'sha qiymat ustun (foydalanuvchi o'z panelini biladi).
+    o'sha qiymat ustun, LEKIN faqat katalog unga ZID bo'lmasa.
+
+    XAVFSIZLIK: agar PANEL_CURRENCY=USD berilgan bo'lsa-yu, katalog
+    medianasi 1 000 dan katta bo'lsa (ya'ni narxlar aniq so'mda), biz
+    USD'ni RAD ETAMIZ. Aks holda bitta xato env qiymati butun narxni
+    12 800 barobar shishirib yuborardi — bu foydalanuvchini talon-taroj
+    qilish bilan barobar. Xato tomonga og'ishdan ko'ra so'mda qolish
+    xavfsiz: narx faqat shishmaydi, kamaymaydi.
     """
     setting = (config.PANEL_CURRENCY or "AUTO").upper()
-    if setting in ("USD", "UZS"):
-        return setting
 
     rates = []
     for s in services or []:
@@ -1053,11 +1074,34 @@ def detect_catalog_currency(services: list[dict]) -> str:
             continue
         if r > 0:
             rates.append(r)
+
     if not rates:
-        return "UZS"  # katalog bo'sh — xavfsiz tomon (ko'paytirmaymiz)
+        # Katalog bo'sh — qo'lda berilgan qiymatga ishonamiz, aks holda UZS.
+        return setting if setting in ("USD", "UZS") else "UZS"
+
     rates.sort()
     mid = rates[len(rates) // 2]
-    return "UZS" if mid >= 1000 else "USD"
+    auto = "UZS" if mid >= 1000 else "USD"
+
+    if setting not in ("USD", "UZS"):
+        return auto
+
+    # Qo'lda berilgan qiymat katalogga zid bo'lsa — medianaga ishonamiz.
+    if setting == "USD" and mid >= 1000:
+        logger.warning(
+            f"PANEL_CURRENCY=USD berilgan, lekin katalog medianasi {mid:.0f} "
+            f"(aniq so'mda). Narx 12 800 ga shishib ketmasligi uchun UZS "
+            f"ishlatiladi. Agar panel rostdan dollar bo'lsa, .env dagi "
+            f"PANEL_CURRENCY ni tekshiring."
+        )
+        return "UZS"
+    if setting == "UZS" and 0 < mid < 100:
+        logger.warning(
+            f"PANEL_CURRENCY=UZS berilgan, lekin katalog medianasi {mid:.2f} "
+            f"(aniq dollarda). USD ishlatiladi."
+        )
+        return "USD"
+    return setting
 
 
 def calc_uzs_price(rate_per_1000: float, quantity: int, currency: str | None = None) -> int:
@@ -1070,24 +1114,63 @@ def calc_uzs_price(rate_per_1000: float, quantity: int, currency: str | None = N
     currency:
       - "USD" -> rate dollar, USD_TO_UZS ga ko'paytiriladi
       - "UZS" -> rate allaqachon so'mda
+
+    Xatoga chidamli: panel `rate` uchun kutilmagan qiymat (matn, None,
+    dict) qaytarsa ham crash bo'lmaydi — bunday xizmat BEPUL emas, balki
+    narxi noma'lum deb olinadi va minimal narx qaytadi. Bu foydalanuvchiga
+    "0 so'm" ko'rsatib, keyin pul yechishdan ko'ra xavfsizroq.
     """
-    rate = float(rate_per_1000 or 0)
+    try:
+        if rate_per_1000 is None or (
+            isinstance(rate_per_1000, str) and not rate_per_1000.strip()
+        ):
+            rate = 0.0  # maydon yo'q — bepul deb qaraladi (eski xulq)
+        else:
+            rate = float(rate_per_1000)
+    except (TypeError, ValueError):
+        # rate ni o'qib bo'lmadi (masalan "abc", dict, list) — 0 (BEPUL) deb
+        # hisoblash XAVFLI, chunki panel aslida pul yechadi. Shuning uchun
+        # "noma'lum" = eng past to'lov chegarasi.
+        logger.warning(f"calc_uzs_price: rate o'qilmadi ({rate_per_1000!r}), 100 so'm qaytarildi")
+        return 100
+    if rate != rate or rate in (float("inf"), float("-inf")):  # NaN / inf
+        logger.warning(f"calc_uzs_price: rate noto'g'ri ({rate_per_1000!r})")
+        return 100
     # Panelda narx 0.00 bo'lsa — bu haqiqiy BEPUL sinov xizmati.
     # Panel bizdan pul yechmaydi, demak foydalanuvchidan ham yechmaymiz.
-    if rate <= 0:
+    if rate == 0:
         return 0
+    if rate < 0:
+        # Manfiy narx — panel ma'lumotidagi xato. "BEPUL" deb qabul qilish
+        # foydalanuvchini panel to'lovidan qochirishga olib keladi.
+        logger.warning(f"calc_uzs_price: manfiy rate ({rate}), 100 so'm qaytarildi")
+        return 100
     cur = (currency or _CATALOG_CURRENCY or "UZS").upper()
     if cur == "USD":
         rate *= config.USD_TO_UZS
-    uzs_cost = (rate / 1000.0) * quantity
+    try:
+        qty = int(quantity)
+    except (TypeError, ValueError):
+        qty = 0
+    qty = max(1, qty)
+    uzs_cost = (rate / 1000.0) * qty
     uzs_with_markup = uzs_cost * (1.0 + config.MARKUP_PERCENT / 100.0)
     return max(100, int(math.ceil(uzs_with_markup / 100.0) * 100))
 
 
 def is_free_rate(rate) -> bool:
-    """Panel narxi 0 (yoki yo'q) — xizmat bepul."""
+    """Panel narxi 0 — xizmat haqiqatan bepul.
+
+    FAQAT aniq 0 bepul hisoblanadi. Manfiy yoki o'qib bo'lmaydigan qiymat
+    "bepul" EMAS — aks holda katalog "BEPUL" ko'rsatib, `calc_uzs_price`
+    esa pul yechardi (yoki aksi). Ikkalasi bir xil qoidaga bo'ysunishi shart.
+    """
+    if rate is None:
+        return True
+    if isinstance(rate, str) and not rate.strip():
+        return True
     try:
-        return float(rate or 0) <= 0
+        return float(rate) == 0
     except (TypeError, ValueError):
         return False
 
@@ -1961,14 +2044,32 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         return
 
     uz_name = clean_service_name(str(srv.get("name", "")))
-    uzs_1k = calc_uzs_price(float(srv.get("rate", 0)), 1000)
+    raw_rate = srv.get("rate", 0)
+    uzs_1k = calc_uzs_price(raw_rate, 1000)
+
+    # min/max ham buzuq bo'lishi mumkin (panel matn/dict qaytarishi mumkin)
+    def _safe_int(val, default):
+        try:
+            n = int(float(val))
+        except (TypeError, ValueError):
+            return default
+        return n if n > 0 else default
+
+    min_q = _safe_int(srv.get("min"), 10)
+    max_q = _safe_int(srv.get("max"), 10000)
+    if max_q < min_q:
+        # Panel ma'lumotida min/max teskari — almashtiramiz (foydalanuvchi
+        # hech qanday miqdorni kirita olmay qolmasin).
+        logger.warning(f"#{sid}: min({min_q}) > max({max_q}), almashtirildi")
+        min_q, max_q = max_q, min_q
+
     await state.set_state(OrderStates.waiting_for_quantity)
     await state.update_data(
         service_id=sid,
         service_name=uz_name,
-        rate=float(srv.get("rate", 0)),
-        min_q=int(srv.get("min", 10)),
-        max_q=int(srv.get("max", 10000)),
+        rate=raw_rate,
+        min_q=min_q,
+        max_q=max_q,
     )
     price_line = (
         "<b>BEPUL</b> — sinov uchun tekin xizmat"
@@ -1979,14 +2080,14 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         f"<b>{esc(uz_name)}</b>\n"
         f"{DIVIDER}\n\n"
         f"{price_line}\n\n"
-        f"<b>Minimal</b> <code>{srv.get('min')}</code>\n"
-        f"<b>Maksimal</b> <code>{srv.get('max')}</code>\n"
+        f"<b>Minimal</b> <code>{min_q}</code>\n"
+        f"<b>Maksimal</b> <code>{max_q}</code>\n"
         f"<b>Boshlanish</b> 0–1 soat\n"
         f"<b>Tezlik</b> 10K–100K / kun\n\n"
         f"{DIVIDER_SM}\n"
         "<b>1-QADAM</b>\n"
         "Miqdorni yozing:\n"
-        f"<code>{srv.get('min')}</code> – <code>{srv.get('max')}</code>",
+        f"<code>{min_q}</code> – <code>{max_q}</code>",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
@@ -2122,7 +2223,7 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
         )
         return
 
-    current_rate = float(fresh.get("rate", 0) or 0)
+    current_rate = fresh.get("rate", 0)
     current_price = calc_uzs_price(current_rate, qty)
     if current_price != uzs_needed:
         await state.update_data(rate=current_rate, uzs_needed=current_price)
