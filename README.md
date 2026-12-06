@@ -7,8 +7,9 @@ Katalog `smmsb.uz` panel API'sidan **avtomatik** yuklanadi.
 
 | Bo'lim | Tavsif |
 |---|---|
-| 🛒 Buyurtma berish | Platforma → bo'lim → xizmat (rangli tugmalar) |
-| 📞 Virtual raqam | 5SIM orqali SMS-aktivatsiya raqamlari |
+| 🛒 Buyurtma berish | Platforma → bo'lim → xizmat |
+| 🎁 Tekin nakrutka | Panelda narxi 0 bo'lgan bepul xizmatlar |
+| 📞 Virtual raqam | 5SIM orqali SMS-aktivatsiya raqamlari (ta'mirlashda) |
 | 💳 Balans to'ldirish | Karta orqali, admin tasdiqlaydi |
 | 📦 Buyurtmalarim | Tarix va ♻️ Refill |
 | 👥 Do'st taklif qilish | Referal bonusi |

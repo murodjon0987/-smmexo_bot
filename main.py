@@ -84,38 +84,39 @@ _PLATFORM_ORDER = [
     "WhatsApp", "VK", "Spotify", "Discord", "Twitch", "Odnoklassniki",
 ]
 
-# Platforma tugmalari: (ko'rinish, rang) — rang: primary=ko'k, success=yashil, danger=qizil
+# Platforma tugmalari: nom → ko'rinish. Rang BARCHA tugmalarda bir xil (BUTTON_STYLE).
+# Brend emojilari olib tashlandi — premium, toza va bir tekis ko'rinish uchun.
 _PLATFORM_META = {
-    "Instagram": ("💙 INSTAGRAM", "primary"),
-    "Telegram": ("💙 TELEGRAM", "primary"),
-    "YouTube": ("❤️ YOUTUBE", "danger"),
-    "TikTok": ("🖤 TIKTOK", "danger"),
-    "Facebook": ("💙 FACEBOOK", "primary"),
-    "Twitter / X": ("🐦 TWITTER", "primary"),
-    "WhatsApp": ("💚 WHATSAPP", "success"),
-    "VK": ("💙 VK", "primary"),
-    "Odnoklassniki": ("🧡 OK", "danger"),
-    "Spotify": ("💚 SPOTIFY", "success"),
-    "SoundCloud": ("🧡 SOUNDCLOUD", "danger"),
-    "Discord": ("💜 DISCORD", "primary"),
-    "Twitch": ("💜 TWITCH", "primary"),
-    "Snapchat": ("💛 SNAPCHAT", "success"),
-    "Likee": ("💜 LIKEE", "primary"),
-    "Threads": ("🖤 THREADS", "danger"),
-    "LinkedIn": ("💙 LINKEDIN", "primary"),
-    "Pinterest": ("❤️ PINTEREST", "danger"),
-    "Reddit": ("🧡 REDDIT", "danger"),
-    "Clubhouse": ("💚 CLUBHOUSE", "success"),
-    "Vimeo": ("💙 VIMEO", "primary"),
-    "Rutube": ("💙 RUTUBE", "primary"),
-    "Yandex": ("❤️ YANDEX", "danger"),
-    "Google": ("💙 GOOGLE", "primary"),
-    "Bigo": ("💛 BIGO", "success"),
-    "Tango": ("🧡 TANGO", "danger"),
-    "Kwai": ("💜 KWAI", "primary"),
-    "Patreon": ("🧡 PATREON", "danger"),
-    "Boosty": ("🧡 BOOSTY", "danger"),
-    "Boshqa xizmatlar": ("📦 BOSHQA", None),
+    "Instagram": ("INSTAGRAM", "primary"),
+    "Telegram": ("TELEGRAM", "primary"),
+    "YouTube": ("YOUTUBE", "primary"),
+    "TikTok": ("TIKTOK", "primary"),
+    "Facebook": ("FACEBOOK", "primary"),
+    "Twitter / X": ("TWITTER", "primary"),
+    "WhatsApp": ("WHATSAPP", "primary"),
+    "VK": ("VK", "primary"),
+    "Odnoklassniki": ("ODNOKLASSNIKI", "primary"),
+    "Spotify": ("SPOTIFY", "primary"),
+    "SoundCloud": ("SOUNDCLOUD", "primary"),
+    "Discord": ("DISCORD", "primary"),
+    "Twitch": ("TWITCH", "primary"),
+    "Snapchat": ("SNAPCHAT", "primary"),
+    "Likee": ("LIKEE", "primary"),
+    "Threads": ("THREADS", "primary"),
+    "LinkedIn": ("LINKEDIN", "primary"),
+    "Pinterest": ("PINTEREST", "primary"),
+    "Reddit": ("REDDIT", "primary"),
+    "Clubhouse": ("CLUBHOUSE", "primary"),
+    "Vimeo": ("VIMEO", "primary"),
+    "Rutube": ("RUTUBE", "primary"),
+    "Yandex": ("YANDEX", "primary"),
+    "Google": ("GOOGLE", "primary"),
+    "Bigo": ("BIGO", "primary"),
+    "Tango": ("TANGO", "primary"),
+    "Kwai": ("KWAI", "primary"),
+    "Patreon": ("PATREON", "primary"),
+    "Boosty": ("BOOSTY", "primary"),
+    "Boshqa xizmatlar": ("BOSHQA XIZMATLAR", "primary"),
 }
 
 # Xizmat nomidan ichki bo'lim (guruh) aniqlash
@@ -131,57 +132,113 @@ _GROUP_PATTERNS = [
     ("Jonli efir", re.compile(r"\blive\b|jonli|эфир", re.I)),
 ]
 
-# Ichki bo'limlar: (ko'rinish, rang) — kalitlar panel kategoriyasidagi nomlar
+# Ichki bo'limlar: (ko'rinish, rang) — emoji'siz, toza ko'rinish
 _GROUP_META = {
-    "Obunachilar": ("👥 Obunachilar", "success"),
-    "Layklar": ("❤️ Layklar", "success"),
-    "Ko'rishlar": ("👁 Ko'rishlar", "primary"),
-    "Reaksiyalar": ("😍 Reaksiyalar", "success"),
-    "Kommentariya": ("💬 Kommentariya", "primary"),
-    "Coment": ("💬 Kommentariya", "primary"),
-    "Share / Repost": ("🔁 Share / Repost", "primary"),
-    "Premium": ("⭐️ Premium", "primary"),
-    "Boost / Start": ("🚀 Boost / Start", "danger"),
-    "Jonli efir": ("📡 Jonli efir", "danger"),
-    "Boshqa": ("📦 Boshqa", None),
+    "Obunachilar": ("Obunachilar", "primary"),
+    "Layklar": ("Layklar", "primary"),
+    "Ko'rishlar": ("Ko'rishlar", "primary"),
+    "Reaksiyalar": ("Reaksiyalar", "primary"),
+    "Kommentariya": ("Izohlar", "primary"),
+    "Coment": ("Izohlar", "primary"),
+    "Share / Repost": ("Ulashishlar", "primary"),
+    "Premium": ("Premium", "primary"),
+    "Boost / Start": ("Boost / Start", "primary"),
+    "Jonli efir": ("Jonli efir", "primary"),
+    "Boshqa": ("Boshqa", "primary"),
 }
 
-# Panel bo'lim nomidagi kalit so'zlar -> (emoji, rang)
-# TARTIB MUHIM: aniqroq nomlar oldin turadi
+# Panel bo'limlaridagi inglizcha nomlar -> o'zbekcha (tugmada chiqadi)
+_GROUP_NAME_ALIASES = {
+    "comment": "izohlar",
+    "comments": "izohlar",
+    "coment": "izohlar",
+    "like": "layklar",
+    "likes": "layklar",
+    "view": "ko'rishlar",
+    "views": "ko'rishlar",
+    "share": "ulashishlar",
+    "shares": "ulashishlar",
+    "followers": "obunachilar",
+    "subscribers": "obunachilar",
+    "members": "a'zolar",
+}
+
+# Panel bo'lim nomidagi kalit so'zlar -> (belgi, rang)
+# TARTIB MUHIM: aniqroq nomlar oldin turadi.
+# Emoji ataylab ishlatilmaydi — faqat BEPUL bo'lim «🎉» bilan ajralib turadi.
 _GROUP_KEYWORDS = [
-    (("target",), ("🎯", "danger")),
-    (("so'rovnoma", "sorovnoma", "poll"), ("📊", "primary")),
-    (("random",), ("✉️", "primary")),
-    (("gift", "hady", "sovg"), ("🎁", "success")),
-    (("star", "yulduz"), ("🌟", "primary")),
-    (("premium",), ("⭐️", "primary")),
-    (("reaksiya", "reaction"), ("😍", "success")),
-    (("story", "istoriya"), ("📸", "primary")),
-    (("jonli", "live", "efir"), ("📡", "danger")),
-    (("nakrutka", "tekin", "bepul", "free"), ("🎉", "success")),
-    (("avto",), ("📹", "primary")),
-    (("boost", "voz"), ("🔊", "danger")),
-    (("start",), ("🚀", "danger")),
-    (("koment", "coment", "comment", "izoh"), ("💬", "primary")),
-    (("shikoyat", "spam"), ("🚫", "danger")),
-    (("saqlab", "save"), ("💾", "primary")),
-    (("ulash", "share", "repost", "tarqat"), ("🔁", "primary")),
-    (("obunachi", "follow", "member", "baza", "subscriber"), ("👥", "success")),
-    (("like", "layk"), ("❤️", "success")),
-    (("ko'rish", "korish", "prasmotor", "prosmotr", "view"), ("👁", "primary")),
+    (("target",), ("", "primary")),
+    (("so'rovnoma", "sorovnoma", "poll"), ("", "primary")),
+    (("random",), ("", "primary")),
+    (("gift", "hady", "sovg"), ("", "primary")),
+    (("star", "yulduz"), ("", "primary")),
+    (("premium",), ("", "primary")),
+    (("reaksiya", "reaction"), ("", "primary")),
+    (("story", "istoriya"), ("", "primary")),
+    (("jonli", "live", "efir"), ("", "primary")),
+    (("nakrutka", "tekin", "bepul", "free"), ("🎉", "primary")),
+    (("avto",), ("", "primary")),
+    (("boost", "voz"), ("", "primary")),
+    (("start",), ("", "primary")),
+    (("koment", "coment", "comment", "izoh"), ("", "primary")),
+    (("shikoyat", "spam"), ("", "primary")),
+    (("saqlab", "save"), ("", "primary")),
+    (("ulash", "share", "repost", "tarqat"), ("", "primary")),
+    (("obunachi", "follow", "member", "baza", "subscriber"), ("", "primary")),
+    (("like", "layk"), ("", "primary")),
+    (("ko'rish", "korish", "prasmotor", "prosmotr", "view"), ("", "primary")),
 ]
 
 def _group_label(raw: str) -> tuple[str, str | None]:
-    """Xom bo'lim nomini emoji + haqiqiy nomga aylantiradi."""
+    """Xom bo'lim nomini toza (emoji'siz) ko'rinishga aylantiradi."""
     if raw in _GROUP_META:
         return _GROUP_META[raw]
     low = (raw or "").lower()
-    for keys, meta in _GROUP_KEYWORDS:
+    clean = _fix_group_typos(raw)
+    for keys, (mark, style) in _GROUP_KEYWORDS:
         for k in keys:
             if k in low:
-                emoji, style = meta
-                return (f"{emoji} {raw}", style)
-    return (f"📁 {raw}", None)
+                return (f"{mark} {clean}".strip(), style)
+    return (clean, None)
+
+
+def _norm_quotes(text: str) -> str:
+    """Turli apostrof belgilarini bitta standart `'` ga keltiradi.
+
+    Panelda `‘` `’` `ʻ` `ʼ` aralash keladi — natijada matn notekis
+    ko'rinadi va qidiruv ishlamaydi.
+    """
+    for ch in ("\u2018", "\u2019", "\u02bb", "\u02bc", "\u2032", "`", "\u00b4"):
+        text = text.replace(ch, "'")
+    return text
+
+
+def _fix_group_typos(text: str) -> str:
+    """Bo'lim nomidagi panel imlo xatolarini tuzatadi."""
+    out = _norm_quotes(str(text or ""))
+    for wrong, right in _TYPO_FIXES:
+        out = out.replace(wrong, right).replace(wrong.lower(), right)
+    out = " ".join(out.split())
+    # Butun so'z sifatida inglizcha nom kelsa — o'zbekchaga almashtiramiz
+    for eng, uz in _GROUP_NAME_ALIASES.items():
+        out = re.sub(rf"\b{eng}\b", uz, out, flags=re.I)
+    # "Ko'rishlar ko'rishlar" / "Obunachi obunachilar" kabi takrorlarni yig'amiz
+    words = out.split(" ")
+    seen: set[str] = set()
+    uniq: list[str] = []
+    for w in words:
+        key = w.lower().replace("‘", "'").replace("’", "'").replace("ʻ", "'")
+        for suf in ("lar", "ler"):
+            if key.endswith(suf) and len(key) > len(suf) + 2:
+                key = key[: -len(suf)]
+                break
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(w)
+    out = " ".join(uniq)
+    # birinchi harfni katta qilamiz
+    return out[:1].upper() + out[1:] if out else out
 
 
 def _group_display(group: str) -> tuple[str, str | None]:
@@ -190,37 +247,40 @@ def _group_display(group: str) -> tuple[str, str | None]:
 
 
 def _group_render_order(group: str) -> tuple:
-    """Bo'limlar tartibi: muhim turlar oldin, qolganlari alifbo bo'yicha."""
+    """Bo'limlar tartibi: muhim turlar oldin, qolganlari alifbo bo'yicha.
+
+    Tartib emoji emas, nomdagi kalit so'z bo'yicha aniqlanadi —
+    shunda dizayn o'zgarganda ham tartib buzilmaydi.
+    """
     label, _style = _group_display(group)
-    head = label.split(" ")[0] if label else ""
-    try:
-        return (0, _GROUP_DISPLAY_ORDER.index(head), label.lower())
-    except ValueError:
-        return (1, 0, label.lower())
+    low = (group or "").lower()
+    for idx, keys in enumerate(_GROUP_DISPLAY_ORDER):
+        if any(k in low for k in keys):
+            return (0, idx, label.lower())
+    return (1, 0, label.lower())
 
 
-# Emoji bo'yicha tartib (muhimlari oldin)
+# Bo'limlar tartibi: kalit so'zlar guruhi (muhimlari oldin).
+# Emoji ishlatilmaydi — faqat nom bo'yicha aniqlanadi.
 _GROUP_DISPLAY_ORDER = [
-    "🎉",
-    "👥",
-    "👁",
-    "❤️",
-    "😍",
-    "💬",
-    "🔁",
-    "💾",
-    "⭐️",
-    "🌟",
-    "🎯",
-    "✉️",
-    "🚀",
-    "🔊",
-    "📊",
-    "📹",
-    "📸",
-    "📡",
-    "🎁",
-    "🚫",
+    ("tekin", "bepul", "nakrutka", "free"),
+    ("obunachi", "follow", "subscriber", "baza", "member"),
+    ("ko'rish", "korish", "prosmotr", "prasmotor", "view"),
+    ("like", "layk"),
+    ("reaksiya", "reaction"),
+    ("koment", "coment", "comment", "izoh"),
+    ("share", "ulash", "repost", "tarqat"),
+    ("save", "saqlab"),
+    ("premium", "star", "yulduz"),
+    ("boost", "start", "voz"),
+    ("target",),
+    ("random",),
+    ("poll", "so'rovnoma", "sorovnoma"),
+    ("avto",),
+    ("story", "istoriya"),
+    ("jonli", "live", "efir"),
+    ("gift", "hady", "sovg"),
+    ("shikoyat", "spam"),
 ]
 
 PLATFORMS_PER_PAGE = 8
@@ -263,6 +323,8 @@ _STYLE_OK = True
 
 _PLATFORMS: list[str] = []
 _BY_PLATFORM_GROUP: dict[str, dict[str, list[dict]]] = {}
+# Katalog qurilgan vaqt — bepul xizmatlar keshi shunga bog'lanadi
+_CATALOG_TS: float = 0.0
 
 
 def _detect_group(name: str) -> str:
@@ -357,11 +419,13 @@ def _split_panel_category(raw_cat: str, srv_name: str = "") -> tuple[str, str]:
 
 
 def _btn(text: str, callback_data: str, style: str | None = None) -> InlineKeyboardButton:
-    """Rangli (style) inline tugma — aiogram qo'llab-quvvatlamasa oddiy qaytaradi."""
+    """Inline tugma — BARCHASI bir xil rangda (premium, bir tekis ko'rinish)."""
     global _STYLE_OK
-    if style and _STYLE_OK:
+    if _STYLE_OK:
         try:
-            return InlineKeyboardButton(text=text, callback_data=callback_data, style=style)
+            return InlineKeyboardButton(
+                text=text, callback_data=callback_data, style=BUTTON_STYLE
+            )
         except (TypeError, ValueError) as e:
             _STYLE_OK = False
             logger.warning(f"style qo'llab-quvvatlanmaydi: {e}")
@@ -404,10 +468,11 @@ class AdminTopupStates(StatesGroup):
 def main_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="📞 Virtual raqam")],
-            [KeyboardButton(text="💳 Balans to'ldirish"), KeyboardButton(text="📦 Buyurtmalarim")],
-            [KeyboardButton(text="👥 Do'st taklif qilish"), KeyboardButton(text="👤 Profilim")],
-            [KeyboardButton(text="📖 Qo'llanma"), KeyboardButton(text="☎️ Admin")],
+            [KeyboardButton(text="🛒 Buyurtma berish"), KeyboardButton(text="🎁 Tekin nakrutka")],
+            [KeyboardButton(text="📞 Virtual raqam"), KeyboardButton(text="💳 Balans to'ldirish")],
+            [KeyboardButton(text="📦 Buyurtmalarim"), KeyboardButton(text="👥 Do'st taklif qilish")],
+            [KeyboardButton(text="👤 Profilim"), KeyboardButton(text="📖 Qo'llanma")],
+            [KeyboardButton(text="☎️ Admin")],
         ],
         resize_keyboard=True,
     )
@@ -415,7 +480,7 @@ def main_kb() -> ReplyKeyboardMarkup:
 
 def back_kb() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="⬅️ Orqaga")]],
+        keyboard=[[KeyboardButton(text="Orqaga")]],
         resize_keyboard=True,
     )
 
@@ -424,6 +489,7 @@ def back_kb() -> ReplyKeyboardMarkup:
 # shuning uchun ularni "state filteridan ozod" qilamiz.
 MENU_BUTTONS = (
     "🛒 Buyurtma berish",
+    "🎁 Tekin nakrutka",
     "📞 Virtual raqam",
     "💳 Balans to'ldirish",
     "📦 Buyurtmalarim",
@@ -431,7 +497,7 @@ MENU_BUTTONS = (
     "👤 Profilim",
     "📖 Qo'llanma",
     "☎️ Admin",
-    "⬅️ Orqaga",
+    "Orqaga",
 )
 
 
@@ -490,7 +556,7 @@ async def auto_refresh_loop():
 
 def _build_catalog(services: list[dict]):
     """API'dan kelgan BARCHA xizmatlarni platforma va bo'limlar bo'yicha guruhlaydi."""
-    global _BY_CAT, _PLATFORMS, _BY_PLATFORM_GROUP
+    global _BY_CAT, _PLATFORMS, _BY_PLATFORM_GROUP, _CATALOG_TS
     # Eslatma: _GROUP_IDS ni TOZALAMAYMIZ — ID guruh nomidan olinadi,
     # shuning uchun yangilanishdan keyin eski tugmalar ham ishlaydi.
     groups: dict[str, list[dict]] = {}
@@ -528,6 +594,7 @@ def _build_catalog(services: list[dict]):
         p: dict(sorted(sub.items(), key=lambda kv: _group_render_order(kv[0])))
         for p, sub in tree.items()
     }
+    _CATALOG_TS = time.time()
     return _PLATFORMS
 
 
@@ -596,6 +663,60 @@ def translate_service_name(name: str) -> str:
     return out
 
 
+# Panel nomlarida tez-tez uchraydigan imlo xatolari (tartib muhim)
+_TYPO_FIXES = [
+    ("Prasmotor", "Ko'rishlar"),
+    ("Proromotor", "Ko'rishlar"),
+    ("Prsmotor", "Ko'rishlar"),
+    ("Prosmotr", "Ko'rishlar"),
+    ("Jnli", "Jonli"),
+    ("Istoyaga", "Story"),
+    ("Istoriya", "Story"),
+    ("Vidio", "Video"),
+    ("Bezminus", "Bez minus"),
+    ("Ocrilgan", "Ochilgan"),
+    ("xsob", "hisob"),
+    ("butum", "butun"),
+]
+
+# Xizmat nomi uchun ruxsat etilgan belgilar (emoji butunlay olib tashlanadi)
+_SVC_KEEP_RE = re.compile(r"[^\w\s'’‘ʻ\-+./()&%|,:#№]", re.UNICODE)
+
+
+def clean_service_name(name: str) -> str:
+    """Panel nomini premium, toza ko'rinishga keltiradi.
+
+    Panel nomlari emoji bilan to'ldirilgan bo'ladi, masalan
+    "😱Ig eng arzon obunachilari🤩" yoki "⚡️⚡️😱TEZKOR Obunachi…".
+    Ularni olib tashlab, o'qish oson va tartibli nom qoldiramiz.
+    """
+    text = translate_service_name(str(name or ""))
+    text = _norm_quotes(text)
+    for wrong, right in _TYPO_FIXES:
+        text = text.replace(wrong, right)
+    text = _SVC_KEEP_RE.sub(" ", text)
+    text = " ".join(text.split())
+    # osilib qolgan tinish belgilari va takroriy bo'shliqlar
+    text = re.sub(r"\s*([,.:;])\s*", r"\1 ", text)
+    text = text.strip(" -–—+|/.,:;")
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    # ketma-ket takrorlangan so'zlarni yig'amiz: "Obunachi Obunachi"
+    words = text.split(" ")
+    uniq: list[str] = []
+    for w in words:
+        if uniq and uniq[-1].lower() == w.lower():
+            continue
+        uniq.append(w)
+    text = " ".join(uniq)
+    # "Ko'rishlar ko'rishlar" kabi ildiz takrorini yig'amiz
+    text = re.sub(r"\b(\w+)lar\s+\1lar\b", r"\1lar", text, flags=re.I)
+    text = re.sub(r"\b(\w+)\s+\1lar\b", r"\1lar", text, flags=re.I)
+    text = re.sub(r"\b(\w+)lar\s+\1\b", r"\1lar", text, flags=re.I)
+    if not text:
+        return "Xizmat"
+    return text[:1].upper() + text[1:]
+
+
 def detect_panel_currency(rate_per_1000: float) -> str:
     """Panel `rate` qiymati qaysi valyutada ekanini aniqlaydi.
 
@@ -649,14 +770,24 @@ def is_free_rate(rate) -> bool:
 
 
 def fmt_price(uzs: int, suffix: str = "") -> str:
-    """0 so'm -> «🎁 BEPUL», aks holda «12 300 so'm»."""
+    """0 so'm -> «BEPUL», aks holda «12 300 so'm»."""
     if not uzs:
-        return "🎁 BEPUL"
+        return "BEPUL"
     return f"{fmt_uzs(uzs)} so'm{suffix}"
 
 
 def fmt_uzs(amount: int) -> str:
     return f"{amount:,}".replace(",", " ")
+
+
+def fmt_date(ts) -> str:
+    """Unix timestamp -> «06.12.2026» ko'rinishidagi sana."""
+    try:
+        import datetime as _dt
+
+        return _dt.datetime.fromtimestamp(int(ts)).strftime("%d.%m.%Y")
+    except (TypeError, ValueError, OSError, OverflowError):
+        return str(ts)
 
 
 def esc(text) -> str:
@@ -669,6 +800,42 @@ def esc(text) -> str:
     import html as _html
 
     return _html.escape(str(text if text is not None else ""), quote=False)
+
+
+# ==================== PREMIUM DIZAYN ====================
+# Barcha inline tugmalar BIR XIL rangda (bir xil ko'rinish).
+BUTTON_STYLE = "primary"
+
+# Bo'limlarni ajratuvchi chiziq — premium ko'rinish
+DIVIDER = "━━━━━━━━━━━━━━━"
+DIVIDER_SM = "▸▸▸▸▸▸▸▸▸▸▸▸"
+
+
+def fancy(text: str) -> str:
+    """Sarlavhalar uchun qalin (matematik) shrift.
+
+    Faqat lotin harflari almashtiriladi — raqamlar, apostrof va
+    tinish belgilari oddiy qoladi (o'qish va nusxalash oson bo'lishi uchun).
+    """
+    out = []
+    for ch in str(text or ""):
+        o = ord(ch)
+        if 65 <= o <= 90:          # A-Z
+            out.append(chr(0x1D5D4 + o - 65))
+        elif 97 <= o <= 122:       # a-z
+            out.append(chr(0x1D5EE + o - 97))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def TITLE(text: str) -> str:
+    """Yagona sarlavha uslubi: qalin matematik shrift + ajratgich.
+
+    Barcha ekranlarda bir xil ko'rinish bo'lishi uchun faqat shu
+    funksiya orqali sarlavha qo'yiladi.
+    """
+    return f"<b>{fancy(text)}</b>\n{DIVIDER}"
 
 
 SPONSOR_CHANNEL = "@my_shaxsiyolam"
@@ -686,8 +853,8 @@ async def _check_sub(user_id: int) -> bool:
 def sub_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📢 Kanalga obuna bo'lish", url=SPONSOR_URL)],
-            [InlineKeyboardButton(text="✅ Obunani tekshirish", callback_data="check_sub")],
+            [InlineKeyboardButton(text="Kanalga obuna bo'lish", url=SPONSOR_URL)],
+            [_btn("Obunani tekshirish", "check_sub")],
         ]
     )
 
@@ -697,11 +864,11 @@ async def cb_check_sub(callback: types.CallbackQuery):
     if await _check_sub(callback.from_user.id):
         await callback.message.delete()
         await callback.message.answer(
-            "✅ Obuna tasdiqlandi! Endi botdan bemalol foydalanishingiz mumkin.",
+            "Obuna tasdiqlandi. Endi botdan bemalol foydalanishingiz mumkin.",
             reply_markup=main_kb(),
         )
     else:
-        await callback.answer("❌ Siz hali kanalga obuna bo'lmadingiz!", show_alert=True)
+        await callback.answer("Siz hali kanalga obuna bo'lmadingiz.", show_alert=True)
 
 
 @dp.message(CommandStart())
@@ -720,34 +887,48 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
                 try:
                     await bot.send_message(
                         ref_id,
-                        "🎁 <b>Yangi referal!</b> Do'stingiz botga qo'shildi va sizga "
-                        f"<b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus berildi!",
+                        "<b>Yangi referal</b>\n\n"
+                        "Do'stingiz botga qo'shildi va sizga\n"
+                        f"<b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus berildi.",
                         parse_mode="HTML",
                     )
                 except Exception:
                     pass
     if not await _check_sub(message.from_user.id):
         await message.answer(
-            "📢 <b>Botdan foydalanish uchun avval kanalimizga obuna bo'ling:</b>",
+            "<b>Botdan foydalanish uchun avval\nkanalimizga obuna bo'ling.</b>",
             reply_markup=sub_kb(),
             parse_mode="HTML",
         )
         return
     await message.answer(
-        f"👋 Salom, <b>{esc(message.from_user.full_name)}</b>!\n\n"
-        f"🚀 <b>@{config.BOT_USERNAME}</b> — Telegram, Instagram, TikTok va YouTube uchun tezkor SMM xizmatlari boti.\n\n"
-        f"💰 Balansingiz: <b>{fmt_uzs(u['uzs_balance'])} so'm</b>\n"
-        "👇 Kerakli bo'limni tanlang:",
+        _start_text(message.from_user.full_name, u["uzs_balance"]),
         reply_markup=main_kb(),
         parse_mode="HTML",
     )
 
 
-@dp.message(F.text == "⬅️ Orqaga")
+def _start_text(name: str, balance) -> str:
+    """Bosh sahifa matni — preview va real bot bir xil ko'rsin."""
+    return (
+        f"<b>Xush kelibsiz, {esc(name)}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>@{esc(config.BOT_USERNAME)}</b>\n"
+        "<i>Telegram · Instagram · TikTok · YouTube uchun\n"
+        "tezkor SMM xizmatlari</i>\n\n"
+        f"<b>Balansingiz</b>\n{fmt_uzs(balance)} so'm\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Bepul xizmatlar ham mavjud — katalogdagi\n"
+        "«Tekin nakrutka» tugmasini bosing.</i>\n\n"
+        "Kerakli bo'limni tanlang:"
+    )
+
+
+@dp.message(F.text == "Orqaga")
 @dp.message(Command("cancel"))
 async def cmd_back(message: types.Message, state: FSMContext):
     await state.clear()
-    await message.answer("Bosh menyu 👇", reply_markup=main_kb())
+    await message.answer("Bosh menyu", reply_markup=main_kb())
 
 
 @dp.message(F.text == "👥 Do'st taklif qilish")
@@ -756,12 +937,17 @@ async def btn_referral(message: types.Message, state: FSMContext):
     uid = message.from_user.id
     cnt = await db.get_referral_count(uid)
     ref_link = f"https://t.me/{config.BOT_USERNAME}?start=ref_{uid}"
+    title = fancy("DO'ST TAKLIF QILING")
     await message.answer(
-        "👥 <b>Do'stlarni taklif qiling va pul ishlang!</b>\n\n"
-        "Har bir taklif qilgan do'stingiz uchun balansingizga <b>+"
-        f"{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus tushadi!\n\n"
-        f"🔗 <b>Sizning taklif havolangiz:</b>\n<code>{ref_link}</code>\n\n"
-        f"📊 <b>Taklif qilgan do'stlaringiz:</b> <b>{cnt} kishi</b>",
+        f"<b>{title}</b>\n"
+        f"{DIVIDER}\n\n"
+        "Har bir taklif qilgan do'stingiz uchun\n"
+        f"balansingizga <b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus tushadi.\n\n"
+        "<b>Sizning havolangiz</b>\n"
+        f"<code>{ref_link}</code>\n\n"
+        f"Taklif qilganlar: <b>{cnt} kishi</b>\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Havolani do'stlaringizga yuboring.</i>",
         reply_markup=main_kb(),
         parse_mode="HTML",
     )
@@ -773,11 +959,16 @@ async def btn_profile(message: types.Message, state: FSMContext):
     u = await db.get_or_create_user(
         message.from_user.id, message.from_user.username, message.from_user.full_name
     )
+    cnt = await db.get_referral_count(message.from_user.id)
     await message.answer(
-        "👤 <b>Sizning profilingiz</b>\n\n"
-        f"🆔 ID: <code>{u['user_id']}</code>\n"
-        f"💰 Balans: <b>{fmt_uzs(u['uzs_balance'])} so'm</b>\n"
-        f"📅 Ro'yxatdan o'tgan: {u['created_at']}",
+        f"<b>{fancy('PROFILIM')}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>ID</b>\n<code>{u['user_id']}</code>\n\n"
+        f"<b>Balans</b>\n{fmt_uzs(u['uzs_balance'])} so'm\n\n"
+        f"<b>Taklif qilganlar</b>\n{cnt} kishi\n\n"
+        f"<b>Ro'yxatdan o'tgan</b>\n{fmt_date(u['created_at'])}\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Bepul xizmatlardan foydalanishni unutmang.</i>",
         reply_markup=main_kb(),
         parse_mode="HTML",
     )
@@ -789,19 +980,28 @@ async def btn_profile(message: types.Message, state: FSMContext):
 async def btn_topup(message: types.Message, state: FSMContext):
     await state.set_state(TopupStates.waiting_for_receipt)
     cards_text = (
-        f"🏦 <b>{config.CARD_1_BANK}:</b> <code>{config.CARD_1_NUMBER}</code>\n"
-        f"👤 Egasi: <b>{config.CARD_1_OWNER}</b>\n"
+        f"<b>{config.CARD_1_BANK}</b>\n"
+        f"<code>{config.CARD_1_NUMBER}</code>\n"
+        f"{config.CARD_1_OWNER}\n"
     )
     if config.CARD_2_NUMBER:
         cards_text += (
-            f"\n🏦 <b>{config.CARD_2_BANK}:</b> <code>{config.CARD_2_NUMBER}</code>\n"
-            f"👤 Egasi: <b>{config.CARD_2_OWNER}</b>\n"
+            f"\n<b>{config.CARD_2_BANK}</b>\n"
+            f"<code>{config.CARD_2_NUMBER}</code>\n"
+            f"{config.CARD_2_OWNER}\n"
         )
+    price_line = f"\n<b>{fmt_uzs(config.TOPUP_MIN_UZS)} so'm</b> dan\n" if config.TOPUP_MIN_UZS else "\n"
+    topup_title = fancy("BALANS TO'LDIRISH")
     await message.answer(
-        "💳 <b>Balansni karta orqali to'ldirish</b>\n\n"
-        f"{cards_text}\n"
-        "1️⃣ Yuqoridagi kartalardan biriga o'zingiz xohlagan summani o'tkazing.\n"
-        "2️⃣ 📸 To'lov chekining rasmini (skrinshotini) shu yerga yuboring 👇",
+        f"<b>{topup_title}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"{cards_text}"
+        f"{price_line}"
+        f"{DIVIDER_SM}\n\n"
+        "1. Yuqoridagi kartaga o'tkazma qiling\n"
+        "2. To'lov chekini shu yerga yuboring\n\n"
+        "<i>Chek admin tomonidan tekshiriladi va\n"
+        "balansingizga pul tushadi.</i>",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
@@ -818,9 +1018,10 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
     if now - last < max(0, config.TOPUP_COOLDOWN_SECONDS):
         wait = int(max(1, config.TOPUP_COOLDOWN_SECONDS - (now - last)))
         await message.answer(
-            f"⏳ Iltimos, {wait} soniyadan keyin qayta yuboring.\n"
-            "Chemingiz ko'rib chiqilmoqda.",
+            f"<b>Iltimos, {wait} soniyadan keyin\nqayta yuboring.</b>\n\n"
+            "Chekingiz ko'rib chiqilmoqda.",
             reply_markup=main_kb(),
+            parse_mode="HTML",
         )
         return
     _TOPUP_LAST[user_id] = now
@@ -829,8 +1030,11 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
     await state.clear()
 
     await message.answer(
-        "⏳ <b>Chekingiz qabul qilindi!</b>\n"
-        "Admin chekni ko'rib chiqmoqda, tasdiqlangach balansingizga pul tushadi va sizga xabar beriladi.",
+        f"<b>{fancy('CHEK QABUL QILINDI')}</b>\n"
+        f"{DIVIDER}\n\n"
+        "Admin chekni ko'rib chiqmoqda.\n\n"
+        "Tasdiqlangach balansingizga pul tushadi\n"
+        "va sizga xabar beriladi.",
         reply_markup=main_kb(),
         parse_mode="HTML",
     )
@@ -838,15 +1042,15 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
     adm_kb = InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="✅ Tasdiqlash (Summa kiritish)", callback_data=f"adm_pay_custom:{pay_id}"),
-                InlineKeyboardButton(text="❌ Rad etish", callback_data=f"adm_pay_no:{pay_id}"),
+                _btn("Tasdiqlash", f"adm_pay_custom:{pay_id}"),
+                _btn("Rad etish", f"adm_pay_no:{pay_id}"),
             ]
         ]
     )
     caption = (
-        f"💳 <b>Yangi to'lov cheki #{pay_id}</b>\n\n"
-        f"👤 Foydalanuvchi: {esc(username)} (<code>{user_id}</code>)\n"
-        "👇 Chekdagi summani ko'rib, tasdiqlang:"
+        f"<b>Yangi to'lov cheki #{pay_id}</b>\n\n"
+        f"<b>Foydalanuvchi</b> {esc(username)} (<code>{user_id}</code>)\n\n"
+        "Chekdagi summani ko'rib, tasdiqlang."
     )
     for admin_id in config.ADMIN_IDS:
         try:
@@ -862,9 +1066,9 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
 async def step_topup_wrong(message: types.Message, state: FSMContext):
     """Chek kutilyapti, lekin rasm emas — foydalanuvchini yo'naltirmiz."""
     await message.answer(
-        "📸 <b>Iltimos, to'lov chekining rasmini (skrinshotini) yuboring.</b>\n\n"
+        "<b>Iltimos, to'lov chekining rasmini\n(skrinshotini) yuboring.</b>\n\n"
         "Chekni rasm yoki fayl sifatida yuboring.\n"
-        "Bekor qilish uchun <b>«⬅️ Orqaga»</b> tugmasini bosing.",
+        "Bekor qilish uchun «Orqaga» tugmasini bosing.",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
@@ -873,14 +1077,17 @@ async def step_topup_wrong(message: types.Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("adm_pay_custom:"))
 async def cb_admin_approve_custom(callback: types.CallbackQuery, state: FSMContext):
     if callback.from_user.id not in config.ADMIN_IDS:
-        await callback.answer("⛔ Ruxsat yo'q.", show_alert=True)
+        await callback.answer("Ruxsat yo'q.", show_alert=True)
         return
     pay_id = int(callback.data.split(":", 1)[1])
     await state.set_state(AdminTopupStates.waiting_for_pay_amount)
     await state.update_data(pay_id=pay_id)
     await callback.answer()
     await callback.message.reply(
-        f"💰 <b>Chek #{pay_id}</b> uchun qancha summa (so'mda) o'tkazaylik?\nMasalan: <code>15000</code>",
+        f"<b>Chek #{pay_id}</b>\n\n"
+        "Foydalanuvchi balansiga qancha summa\n"
+        "qo'shamiz? (so'mda)\n\n"
+        "Masalan: <code>15000</code>",
         parse_mode="HTML",
     )
 
@@ -891,7 +1098,7 @@ async def step_admin_enter_amount(message: types.Message, state: FSMContext):
         return
     raw = message.text.replace(" ", "").replace(",", "").strip()
     if not raw.isdigit() or int(raw) <= 0:
-        await message.answer("⚠️ Faqat musbat raqam kiriting (masalan: `15000`).")
+        await message.answer("Faqat musbat raqam kiriting. Masalan: <code>15000</code>", parse_mode="HTML")
         return
     amount_uzs = int(raw)
     data = await state.get_data()
@@ -902,18 +1109,21 @@ async def step_admin_enter_amount(message: types.Message, state: FSMContext):
     # Bir chek ikki marta tasdiqlansa ham balans ikki marta qo'shilmaydi.
     approved = await db.approve_topup(pay_id, amount_uzs)
     if not approved:
-        await message.answer("⚠️ Bu chek allaqachon ko'rib chiqilgan.")
+        await message.answer("Bu chek allaqachon ko'rib chiqilgan.")
         return
     user_id = approved["user_id"]
     credited = amount_uzs
     await message.answer(
-        f"✅ Chek #{pay_id} tasdiqlandi! Foydalanuvchi (<code>{user_id}</code>) balansiga <b>+{fmt_uzs(credited)} so'm</b> tushdi.",
+        f"Chek #{pay_id} tasdiqlandi.\n"
+        f"Foydalanuvchi <code>{user_id}</code> balansiga\n"
+        f"<b>+{fmt_uzs(credited)} so'm</b> tushdi.",
         parse_mode="HTML",
     )
     try:
         await bot.send_message(
             user_id,
-            f"✅ <b>To'lovingiz tasdiqlandi!</b>\nBalansingizga <b>+{fmt_uzs(credited)} so'm</b> qo'shildi.",
+            "<b>To'lovingiz tasdiqlandi</b>\n\n"
+            f"Balansingizga <b>+{fmt_uzs(credited)} so'm</b> qo'shildi.",
             reply_markup=main_kb(),
             parse_mode="HTML",
         )
@@ -924,7 +1134,7 @@ async def step_admin_enter_amount(message: types.Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("adm_pay_no:"))
 async def cb_admin_reject_pay(callback: types.CallbackQuery):
     if callback.from_user.id not in config.ADMIN_IDS:
-        await callback.answer("⛔ Ruxsat yo'q.", show_alert=True)
+        await callback.answer("Ruxsat yo'q.", show_alert=True)
         return
     pay_id = int(callback.data.split(":", 1)[1])
     topup = await db.get_topup(pay_id)
@@ -932,10 +1142,10 @@ async def cb_admin_reject_pay(callback: types.CallbackQuery):
         await callback.answer("Bu chek allaqachon ko'rib chiqilgan.", show_alert=True)
         return
     user_id = topup["user_id"]
-    await callback.answer("❌ Rad etildi!")
+    await callback.answer("Rad etildi.")
     try:
         await callback.message.edit_caption(
-            caption=(callback.message.caption or "") + "\n\n❌ <b>RAD ETILDI</b>",
+            caption=(callback.message.caption or "") + "\n\n<b>RAD ETILDI</b>",
             parse_mode="HTML",
         )
     except Exception:
@@ -943,7 +1153,8 @@ async def cb_admin_reject_pay(callback: types.CallbackQuery):
     try:
         await bot.send_message(
             user_id,
-            "❌ <b>To'lovingiz rad etildi.</b>\nAgar xatolik bo'lsa, adminga murojaat qiling.",
+            "<b>To'lovingiz rad etildi.</b>\n\n"
+            "Agar xatolik bo'lsa, adminga murojaat qiling.",
             reply_markup=main_kb(),
             parse_mode="HTML",
         )
@@ -975,19 +1186,21 @@ def _categories_view(page: int):
 
     nav = []
     if page > 0:
-        nav.append(_btn("⬅️ Oldingi", f"catpage:{page-1}", "primary"))
+        nav.append(_btn("‹ Oldingi", f"catpage:{page-1}"))
     if page < pages - 1:
-        nav.append(_btn("Keyingi ➡️", f"catpage:{page+1}", "primary"))
+        nav.append(_btn("Keyingi ›", f"catpage:{page+1}"))
     if nav:
         rows.append(nav)
 
-    if page == 0:
-        rows.append([_btn("🎁 🎉 TEKIN NAKRUTKA 🎉 🎁", "freecat", "success")])
+    # TEKIN NAKRUTKA — har sahifada doim ko'rinadi
+    if _free_services():
+        rows.append([_btn("🎉 TEKIN NAKRUTKA — BEPUL", "freecat")])
 
     text = (
-        "🗂 <b>Xizmatlar katalogi</b>\n\n"
-        "Quyidagi ijtimoiy tarmoqlardan birini tanlang.\n"
-        f"Sahifa: <b>{page+1}/{pages}</b>"
+        f"<b>{fancy('XIZMATLAR')}</b>\n"
+        f"{DIVIDER}\n\n"
+        "Ijtimoiy tarmoqni tanlang.\n"
+        f"<i>Sahifa {page+1}/{pages}</i>"
     )
     return text, InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -1018,9 +1231,11 @@ async def _safe_markup(message, text: str, rows: list, edit: bool = True):
             continue
         mk = markup
         if not use_style:
+            # Rangni olib tashlaymiz, lekin boshqa maydonlar (url, copy_text...)
+            # saqlanib qoladi — aks holda havola tugmalari ishlamay qoladi.
             mk = InlineKeyboardMarkup(
                 inline_keyboard=[
-                    [InlineKeyboardButton(text=b.text, callback_data=b.callback_data) for b in row]
+                    [b.model_copy(update={"style": None}) for b in row]
                     for row in rows
                 ]
             )
@@ -1048,7 +1263,7 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
         services = await get_cached_services()
     except Exception as e:
         logger.exception(f"Services fetch error: {e}")
-        msg = "⚠️ Xizmatlarni yuklashda xatolik. Birozdan so'ng qayta urinib ko'ring."
+        msg = "Xizmatlarni yuklashda xatolik. Birozdan so'ng qayta urinib ko'ring."
         if edit:
             await target.edit_text(msg)
         else:
@@ -1057,7 +1272,7 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
     if not _PLATFORMS:
         _build_catalog(services)
     if not _PLATFORMS:
-        msg = "⚠️ Hozircha xizmatlar topilmadi."
+        msg = "Hozircha xizmatlar topilmadi."
         if edit:
             await target.edit_text(msg)
         else:
@@ -1067,12 +1282,47 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
     await _safe_markup(target, text, ikb.inline_keyboard, edit=edit)
 
 
+@dp.message(F.text == "🎁 Tekin nakrutka")
+async def btn_free(message: types.Message, state: FSMContext):
+    """Menyudagi TEKIN NAKRUTKA tugmasi — bepul xizmatlar."""
+    await state.clear()
+    services = _free_services()
+    if not services:
+        await message.answer(
+            "<b>Hozircha bepul xizmat yo'q.</b>\n\n"
+            "Panelda narxi 0 bo'lgan xizmat paydo bo'lsa, avtomatik shu yerda chiqadi.",
+            reply_markup=main_kb(),
+            parse_mode="HTML",
+        )
+        return
+
+    rows = []
+    for s in services:
+        sid = int(s.get("service", 0))
+        name = clean_service_name(str(s.get("name", "Xizmat")))
+        label = f"{_trim(name, 42)} · BEPUL"
+        rows.append([_btn(_trim(label, 60), f"srv:{sid}")])
+
+    await message.answer(
+        f"🎉 <b>{fancy('TEKIN NAKRUTKA')}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"Bepul xizmatlar: <b>{len(services)}</b> ta\n\n"
+        "Bu xizmatlar uchun balansingizdan\n"
+        "<b>hech qanday pul yechilmaydi</b>.\n\n"
+        "<i>Miqdor cheklangan — har bir xizmatda\n"
+        "min/max ko'rsatilgan.</i>\n\n"
+        "Xizmatni tanlang:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
+        parse_mode="HTML",
+    )
+
+
 @dp.message(F.text == "🛒 Buyurtma berish")
 async def btn_order(message: types.Message, state: FSMContext):
     await state.clear()
     if not await _check_sub(message.from_user.id):
         await message.answer(
-            "📢 <b>Botdan foydalanish uchun avval kanalimizga obuna bo'ling:</b>",
+            "<b>Botdan foydalanish uchun avval\nkanalimizga obuna bo'ling.</b>",
             reply_markup=sub_kb(),
             parse_mode="HTML",
         )
@@ -1082,7 +1332,11 @@ async def btn_order(message: types.Message, state: FSMContext):
 
 @dp.callback_query(F.data.startswith("catpage:"))
 async def cb_cat_page(callback: types.CallbackQuery):
-    page = int(callback.data.split(":", 1)[1])
+    try:
+        page = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Katalog yangilandi, qaytadan oching.", show_alert=True)
+        return
     await _send_categories(callback.message, page, edit=True)
     await callback.answer()
 
@@ -1090,7 +1344,11 @@ async def cb_cat_page(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("plat:"))
 async def cb_platform(callback: types.CallbackQuery):
     """Platforma tanlandi -> ichki bo'limlar (Obunachilar, Layklar, ...)."""
-    idx = int(callback.data.split(":", 1)[1])
+    try:
+        idx = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Katalog yangilandi, qaytadan oching.", show_alert=True)
+        return
     await _show_platform(callback.message, idx, edit=True)
     await callback.answer()
 
@@ -1107,14 +1365,30 @@ async def cb_category_legacy(callback: types.CallbackQuery):
     await callback.answer()
 
 
+_FREE_CACHE: list[dict] = []
+_FREE_CACHE_TS: float = 0.0
+
+
+def _is_free_group_name(group: str) -> bool:
+    """Bo'lim nomi «Tekin/Bepul/Free» ekanini bildiradi."""
+    low = (group or "").lower()
+    return any(k in low for k in ("tekin", "bepul", "nakrutka", "free"))
+
+
 def _free_services() -> list[dict]:
-    """Barcha platformalardagi narxi 0 bo'lgan xizmatlar."""
+    """Barcha platformalardagi narxi 0 bo'lgan xizmatlar (keshlangan)."""
+    global _FREE_CACHE, _FREE_CACHE_TS
+    # Katalog qurilganda yangilanadi — har chaqiriqda qayta hisoblamaymiz
+    if _FREE_CACHE_TS >= _CATALOG_TS:
+        return _FREE_CACHE
     out: list[dict] = []
     for plat in _PLATFORMS:
         for svcs in _BY_PLATFORM_GROUP.get(plat, {}).values():
             for s in svcs:
                 if is_free_rate(_srv_rate(s)):
                     out.append(s)
+    _FREE_CACHE = out
+    _FREE_CACHE_TS = time.time()
     return out
 
 
@@ -1129,16 +1403,19 @@ async def cb_free_category(callback: types.CallbackQuery):
     rows = []
     for s in services:
         sid = int(s.get("service", 0))
-        name = translate_service_name(str(s.get("name", "Xizmat")))
-        label = f"🎁 {_trim(name, 40)} — BEPUL"
-        rows.append([_btn(_trim(label, 60), f"srv:{sid}", "success")])
-    rows.append([_btn("🔙 Orqaga", "catpage:0", "primary")])
+        name = clean_service_name(str(s.get("name", "Xizmat")))
+        label = f"{_trim(name, 42)} · BEPUL"
+        rows.append([_btn(_trim(label, 60), f"srv:{sid}")])
+    rows.append([_btn("Orqaga", "catpage:0")])
 
     text = (
-        "🎁 <b>TEKIN NAKRUTKA</b>\n\n"
+        f"🎉 <b>{fancy('TEKIN NAKRUTKA')}</b>\n"
+        f"{DIVIDER}\n\n"
         f"Bepul xizmatlar: <b>{len(services)}</b> ta\n\n"
-        "<i>Bu xizmatlar uchun balansingizdan <b>hech qanday pul yechilmaydi</b>.</i>\n"
-        "Miqdor cheklangan — har bir xizmatda min/max ko'rsatilgan."
+        "Bu xizmatlar uchun balansingizdan\n"
+        "<b>hech qanday pul yechilmaydi</b>.\n\n"
+        "<i>Miqdor cheklangan — har bir xizmatda\n"
+        "min/max ko'rsatilgan.</i>"
     )
     await _safe_markup(callback.message, text, rows, edit=True)
     await callback.answer()
@@ -1146,7 +1423,7 @@ async def cb_free_category(callback: types.CallbackQuery):
 
 async def _show_platform(message, idx: int, edit: bool = True, page: int = 0):
     if idx < 0 or idx >= len(_PLATFORMS):
-        await message.answer("Katalog eskirgan. Qaytadan oching: 🛒 Buyurtma berish")
+        await message.answer("Katalog eskirgan. Qaytadan oching: «Buyurtma berish»")
         return
     plat = _PLATFORMS[idx]
     groups = _BY_PLATFORM_GROUP.get(plat, {})
@@ -1178,18 +1455,28 @@ async def _show_platform(message, idx: int, edit: bool = True, page: int = 0):
 
     nav = []
     if page > 0:
-        nav.append(_btn("⬅️", f"platp:{idx}:{page-1}", "primary"))
+        nav.append(_btn("Oldingi", f"platp:{idx}:{page-1}"))
     if page < pages - 1:
-        nav.append(_btn("➡️", f"platp:{idx}:{page+1}", "primary"))
+        nav.append(_btn("Keyingi", f"platp:{idx}:{page+1}"))
     if nav:
         rows.append(nav)
-    rows.append([_btn("🔙 Orqaga", "catpage:0", "primary")])
+    # TEKIN NAKRUTKA — platformada bepul xizmat bor bo'lsa ko'rinadi.
+    # Agar bepul bo'lim shu sahifada turgan bo'lsa, takrorlash shart emas.
+    has_free = any(
+        is_free_rate(_srv_rate(s))
+        for svcs in groups.values()
+        for s in svcs
+    )
+    if has_free and not any(_is_free_group_name(g) for g in chunk):
+        rows.append([_btn("🎉 TEKIN NAKRUTKA — BEPUL", "freecat")])
+    rows.append([_btn("Orqaga", "catpage:0")])
 
     text = (
-        f"{esc(label)} — <b>{esc(plat)}</b>\n\n"
-        f"📦 Jami xizmatlar: <b>{total}</b> ta\n"
-        f"Bo'limlar: <b>{len(names)}</b> ta · Sahifa: <b>{page+1}/{pages}</b>\n\n"
-        "Bo'limni tanlang 👇"
+        f"<b>{esc(label)}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"Xizmatlar: <b>{total}</b> · Bo'limlar: <b>{len(names)}</b>\n"
+        f"Sahifa: <b>{page+1}/{pages}</b>\n\n"
+        "Kerakli bo'limni tanlang:"
     )
     await _safe_markup(message, text, rows, edit=edit)
 
@@ -1240,26 +1527,29 @@ async def cb_group(callback: types.CallbackQuery):
     rows = []
     for s in chunk:
         sid = int(s.get("service", 0))
-        name = translate_service_name(str(s.get("name", "Xizmat")))
+        name = clean_service_name(str(s.get("name", "Xizmat")))
         price = calc_uzs_price(_srv_rate(s), 1000)
-        price_txt = "🎁 BEPUL" if price == 0 else f"{fmt_uzs(price)} so'm"
-        label = f"{_trim(name, 38)} — {price_txt}"
-        rows.append([InlineKeyboardButton(text=_trim(label, 62), callback_data=f"srv:{sid}")])
+        price_txt = "BEPUL" if price == 0 else f"{fmt_uzs(price)} so'm"
+        label = f"{price_txt} · {_trim(name, 34)}"
+        rows.append([_btn(_trim(label, 62), f"srv:{sid}")])
 
     g_label, g_style = _group_display(group)
     nav = []
     if page > 0:
-        nav.append(_btn("⬅️", f"grp:{pidx}:{gid}:{page-1}", "primary"))
+        nav.append(_btn("Oldingi", f"grp:{pidx}:{gid}:{page-1}"))
     if page < pages - 1:
-        nav.append(_btn("➡️", f"grp:{pidx}:{gid}:{page+1}", "primary"))
+        nav.append(_btn("Keyingi", f"grp:{pidx}:{gid}:{page+1}"))
     if nav:
         rows.append(nav)
-    rows.append([_btn("🔙 Orqaga", f"plat:{pidx}", "primary")])
+    rows.append([_btn("Orqaga", f"plat:{pidx}")])
 
     text = (
-        f"{esc(g_label)} · <b>{esc(plat)}</b>\n\n"
-        f"Xizmatlar: <b>{len(services)}</b> ta · Sahifa: <b>{page+1}/{pages}</b>\n"
-        "Narxlar 1 000 ta uchun ko'rsatilgan 👇"
+        f"<b>{esc(g_label)}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"Xizmatlar: <b>{len(services)}</b> · Sahifa: <b>{page+1}/{pages}</b>\n"
+        f"Platforma: {esc(plat)}\n\n"
+        "<i>Narxlar 1 000 ta uchun ko'rsatilgan</i>\n"
+        "Xizmatni tanlang:"
     )
     await _safe_markup(callback.message, text, rows, edit=True)
     await callback.answer()
@@ -1267,7 +1557,11 @@ async def cb_group(callback: types.CallbackQuery):
 
 @dp.callback_query(F.data.startswith("srv:"))
 async def cb_service(callback: types.CallbackQuery, state: FSMContext):
-    sid = int(callback.data.split(":", 1)[1])
+    try:
+        sid = int(callback.data.split(":", 1)[1])
+    except (IndexError, ValueError):
+        await callback.answer("Xizmat topilmadi.", show_alert=True)
+        return
     srv = None
     try:
         services = await get_cached_services()
@@ -1278,7 +1572,7 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         await callback.answer("Xizmat topilmadi.", show_alert=True)
         return
 
-    uz_name = translate_service_name(str(srv.get("name", "")))
+    uz_name = clean_service_name(str(srv.get("name", "")))
     uzs_1k = calc_uzs_price(float(srv.get("rate", 0)), 1000)
     await state.set_state(OrderStates.waiting_for_quantity)
     await state.update_data(
@@ -1289,17 +1583,22 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         max_q=int(srv.get("max", 10000)),
     )
     price_line = (
-        "🎁 <b>BEPUL</b> — sinov uchun tekin xizmat"
+        "<b>BEPUL</b> — sinov uchun tekin xizmat"
         if uzs_1k == 0
-        else f"💰 <b>Narxi:</b> {fmt_uzs(uzs_1k)} so'm (1 000 ta uchun)"
+        else f"<b>Narxi</b>\n{fmt_uzs(uzs_1k)} so'm <i>(1 000 ta uchun)</i>"
     )
     await callback.message.answer(
-        f"📌 <b>{esc(uz_name)}</b>\n\n"
-        f"{price_line}\n"
-        f"📉 <b>Min:</b> {srv.get('min')} | 📈 <b>Max:</b> {srv.get('max')}\n"
-        f"⏱ <b>Boshlanish vaqti:</b> 0–1 soat ichida\n"
-        f"🚀 <b>Bajarilish tezligi:</b> 10K–100K / kun\n\n"
-        f"🔢 <b>1-qadam:</b> Nechta urmoqchisiz? Miqdorni yozing (<b>{srv.get('min')}</b> – <b>{srv.get('max')}</b>) 👇",
+        f"<b>{esc(uz_name)}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"{price_line}\n\n"
+        f"<b>Minimal</b> <code>{srv.get('min')}</code>\n"
+        f"<b>Maksimal</b> <code>{srv.get('max')}</code>\n"
+        f"<b>Boshlanish</b> 0–1 soat\n"
+        f"<b>Tezlik</b> 10K–100K / kun\n\n"
+        f"{DIVIDER_SM}\n"
+        "<b>1-QADAM</b>\n"
+        "Miqdorni yozing:\n"
+        f"<code>{srv.get('min')}</code> – <code>{srv.get('max')}</code>",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
@@ -1309,25 +1608,33 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
 @dp.message(OrderStates.waiting_for_quantity, F.text, ~F.text.in_(MENU_BUTTONS))
 async def step_quantity(message: types.Message, state: FSMContext):
     if not message.text.strip().isdigit():
-        await message.answer("⚠️ Faqat raqam kiriting.")
+        await message.answer("Faqat raqam kiriting.")
         return
     qty = int(message.text.strip())
     data = await state.get_data()
     if qty < data["min_q"] or qty > data["max_q"]:
-        await message.answer(f"⚠️ Miqdor {data['min_q']} dan {data['max_q']} gacha bo'lishi kerak.")
+        await message.answer(
+            f"Miqdor <b>{data['min_q']}</b> dan <b>{data['max_q']}</b> gacha bo'lishi kerak.",
+            parse_mode="HTML",
+        )
         return
 
     uzs_needed = calc_uzs_price(data["rate"], qty)
     await state.update_data(quantity=qty, uzs_needed=uzs_needed)
     await state.set_state(OrderStates.waiting_for_link)
     if uzs_needed == 0:
-        price_line = "🎁 <b>BEPUL</b> — balansingizdan pul yechilmaydi."
+        price_line = "<b>BEPUL</b>\n<i>Balansingizdan pul yechilmaydi</i>"
     else:
-        price_line = f"💰 <b>{qty} ta</b> uchun aniq narx: <b>{fmt_uzs(uzs_needed)} so'm</b>"
+        price_line = (
+            f"<b>Aniq narx</b>\n{fmt_uzs(uzs_needed)} so'm <i>({qty} ta uchun)</i>"
+        )
     await message.answer(
-        f"{price_line}\n\n"
-        "🔗 <b>2-qadam:</b> Qaysi video, kanal yoki akkauntga uramiz? Havolani (link) yuboring\n"
-        "<i>(Masalan: https://t.me/kanal yoki https://instagram.com/...)</i> 👇",
+        f"{price_line}\n"
+        f"{DIVIDER_SM}\n\n"
+        "<b>2-QADAM</b>\n"
+        "Havolani yuboring:\n\n"
+        "<code>https://t.me/kanal</code>\n"
+        "<code>https://instagram.com/...</code>",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
@@ -1337,30 +1644,41 @@ async def step_quantity(message: types.Message, state: FSMContext):
 async def step_link(message: types.Message, state: FSMContext):
     link = message.text.strip()
     if not (link.startswith("http://") or link.startswith("https://") or link.startswith("@")):
-        await message.answer("⚠️ To'g'ri havola yuboring (masalan: `https://t.me/...` yoki `@kanal`).")
+        await message.answer(
+            "To'g'ri havola yuboring.\n"
+            "Masalan: <code>https://t.me/kanal</code> yoki <code>@kanal</code>",
+            parse_mode="HTML",
+        )
         return
     data = await state.get_data()
     qty = data["quantity"]
     uzs_needed = data["uzs_needed"]
     await state.update_data(link=link)
-    confirm_label = "✅ Tasdiqlash (🎁 BEPUL)" if uzs_needed == 0 else f"✅ Tasdiqlash ({fmt_uzs(uzs_needed)} so'm)"
+    confirm_label = (
+        "TASDIQLASH — BEPUL"
+        if uzs_needed == 0
+        else f"TASDIQLASH — {fmt_uzs(uzs_needed)} so'm"
+    )
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text=confirm_label, callback_data="confirm_order")],
-            [InlineKeyboardButton(text="❌ Bekor qilish", callback_data="cancel_order")],
+            [_btn(confirm_label, "confirm_order")],
+            [_btn("Bekor qilish", "cancel_order")],
         ]
     )
     sum_line = (
-        "💰 <b>Yechiladigan summa:</b> <b>🎁 BEPUL (0 so'm)</b>"
+        "<b>BEPUL</b> · 0 so'm"
         if uzs_needed == 0
-        else f"💰 <b>Yechiladigan summa:</b> <b>{fmt_uzs(uzs_needed)} so'm</b>"
+        else f"<b>{fmt_uzs(uzs_needed)} so'm</b>"
     )
     await message.answer(
-        "🧾 <b>Buyurtmani tasdiqlaysizmi?</b>\n\n"
-        f"📌 <b>Xizmat:</b> {esc(data['service_name'])}\n"
-        f"🔢 <b>Miqdor:</b> {qty} ta\n"
-        f"🔗 <b>Havola:</b> {esc(link)}\n"
-        f"{sum_line}",
+        f"<b>{fancy('BUYURTMA TASDIQLASH')}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>Xizmat</b>\n{esc(data['service_name'])}\n\n"
+        f"<b>Miqdor</b> {qty} ta\n\n"
+        f"<b>Havola</b>\n<code>{esc(link)}</code>\n\n"
+        f"{DIVIDER_SM}\n"
+        f"{sum_line}\n\n"
+        "Tasdiqlaysizmi?",
         reply_markup=ikb,
         parse_mode="HTML",
     )
@@ -1370,7 +1688,7 @@ async def step_link(message: types.Message, state: FSMContext):
 async def cb_cancel_order(callback: types.CallbackQuery, state: FSMContext):
     await state.clear()
     await callback.answer("Bekor qilindi.")
-    await callback.message.edit_text("❌ Buyurtma bekor qilindi.")
+    await callback.message.edit_text("Buyurtma bekor qilindi.")
 
 
 @dp.callback_query(F.data == "confirm_order")
@@ -1410,7 +1728,7 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
         await state.clear()
         await callback.answer()
         await callback.message.edit_text(
-            "⚠️ <b>Bu xizmat endi mavjud emas.</b>\n\n"
+            "<b>Bu xizmat endi mavjud emas.</b>\n\n"
             "Panelda o'chirilgan bo'lishi mumkin. Katalogni qaytadan oching.",
             parse_mode="HTML",
         )
@@ -1421,38 +1739,41 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
     if current_price != uzs_needed:
         await state.update_data(rate=current_rate, uzs_needed=current_price)
         if current_price == 0:
-            new_line = "🎁 <b>Endi BEPUL!</b>"
+            new_line = "🎉 <b>Endi BEPUL.</b>"
         elif current_price > uzs_needed:
             new_line = (
-                f"⚠️ <b>Narx oshdi:</b> {fmt_uzs(uzs_needed)} so'm → "
+                f"<b>Narx oshdi</b>\n{fmt_uzs(uzs_needed)} so'm → "
                 f"<b>{fmt_uzs(current_price)} so'm</b>"
             )
         else:
             new_line = (
-                f"✅ <b>Narx tushdi:</b> {fmt_uzs(uzs_needed)} so'm → "
+                f"<b>Narx tushdi</b>\n{fmt_uzs(uzs_needed)} so'm → "
                 f"<b>{fmt_uzs(current_price)} so'm</b>"
             )
         ikb = InlineKeyboardMarkup(
             inline_keyboard=[
                 [
-                    InlineKeyboardButton(
-                        text=(
-                            "✅ Yangi narxda tasdiqlash (BEPUL)"
+                    _btn(
+                        (
+                            f"YANGI NARXDA TASDIQLASH — BEPUL"
                             if current_price == 0
-                            else f"✅ Yangi narxda tasdiqlash ({fmt_uzs(current_price)} so'm)"
+                            else f"YANGI NARX — {fmt_uzs(current_price)} so'm"
                         ),
-                        callback_data="confirm_order",
+                        "confirm_order",
                     )
                 ],
-                [InlineKeyboardButton(text="❌ Bekor qilish", callback_data="cancel_order")],
+                [_btn("Bekor qilish", "cancel_order")],
             ]
         )
         await callback.answer()
         await callback.message.edit_text(
-            f"{new_line}\n\n"
-            f"📌 Xizmat: {esc(data['service_name'])}\n"
-            f"🔢 Miqdor: <b>{qty} ta</b>\n\n"
-            "<i>Panel narxi o'zgargani uchun yangilandi. Tasdiqlaysizmi?</i>",
+            f"{new_line}\n"
+            f"{DIVIDER}\n\n"
+            f"<b>Xizmat</b>\n{esc(data['service_name'])}\n\n"
+            f"<b>Miqdor</b> {qty} ta\n\n"
+            f"{DIVIDER_SM}\n"
+            "<i>Panel narxi o'zgargani uchun yangilandi.\n"
+            "Tasdiqlaysizmi?</i>",
             reply_markup=ikb,
             parse_mode="HTML",
         )
@@ -1462,11 +1783,15 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
     # Bepul xizmat (0 so'm) — balans umuman tekshirilmaydi va yechilmaydi
     if uzs_needed > 0 and u["uzs_balance"] < uzs_needed:
         await state.clear()
-        await callback.answer("❌ Balans yetarli emas!", show_alert=True)
+        await callback.answer("Balans yetarli emas.", show_alert=True)
         await callback.message.answer(
-            f"❌ Balansingiz yetarli emas!\n"
-            f"Kerak: <b>{fmt_uzs(uzs_needed)} so'm</b> | Sizda: <b>{fmt_uzs(u['uzs_balance'])} so'm</b>\n\n"
-            "Avval <b>«💳 Balans to'ldirish»</b> tugmasi orqali balansni to'ldiring.",
+            f"<b>{fancy('BALANS YETARLI EMAS')}</b>\n"
+            f"{DIVIDER}\n\n"
+            f"<b>Kerak</b> {fmt_uzs(uzs_needed)} so'm\n"
+            f"<b>Sizda</b> {fmt_uzs(u['uzs_balance'])} so'm\n\n"
+            f"{DIVIDER_SM}\n"
+            "«Balans to'ldirish» tugmasi orqali\n"
+            "balansni to'ldiring.",
             reply_markup=main_kb(),
             parse_mode="HTML",
         )
@@ -1474,10 +1799,10 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
 
     if uzs_needed > 0 and not await db.deduct_balance(user_id, uzs_needed):
         await state.clear()
-        await callback.answer("❌ Balans yetarli emas.", show_alert=True)
+        await callback.answer("Balans yetarli emas.", show_alert=True)
         return
 
-    await callback.answer("⏳ Buyurtma yuborilmoqda...")
+    await callback.answer("Buyurtma yuborilmoqda...")
     jap_order_id = None
     try:
         res = await jap_api.add_order(data["service_id"], data["link"], qty)
@@ -1500,10 +1825,14 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
         await state.clear()
         extra = ""
         if jap_order_id:
-            extra = f"\n⚠️ Panel buyurtma ID: <code>{jap_order_id}</code> — adminga xabar bering."
-        refund_note = "balansingiz qaytarildi" if uzs_needed > 0 else "bepul buyurtma edi, pul yechilmagan"
+            extra = f"\n\n<b>Panel buyurtma ID</b> <code>{jap_order_id}</code>\nAdminga xabar bering."
+        refund_note = (
+            "balansingiz qaytarildi"
+            if uzs_needed > 0
+            else "bepul buyurtma edi, pul yechilmagan"
+        )
         await callback.message.edit_text(
-            f"⚠️ Buyurtma yuborishda xatolik yuz berdi, {refund_note}." + extra,
+            f"<b>Buyurtma yuborishda xatolik</b>\n\n{refund_note}." + extra,
             parse_mode="HTML",
         )
         return
@@ -1511,16 +1840,18 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
     await state.clear()
     asyncio.create_task(_watch_order_completion(jap_order_id, user_id, data["service_name"], qty, uzs_needed))
     price_line = (
-        "💰 Yechilgan summa: <b>🎁 BEPUL (0 so'm)</b>"
+        "<b>BEPUL</b> · 0 so'm"
         if uzs_needed == 0
-        else f"💰 Yechilgan summa: <b>{fmt_uzs(uzs_needed)} so'm</b>"
+        else f"<b>{fmt_uzs(uzs_needed)} so'm</b>"
     )
     await callback.message.edit_text(
-        f"✅ <b>Buyurtma qabul qilindi!</b>\n\n"
-        f"🆔 Buyurtma ID: <code>{jap_order_id}</code>\n"
-        f"🔢 Miqdor: <b>{qty} ta</b>\n"
-        f"{price_line}\n\n"
-        "⏳ Bajarilishi bilan sizga xabar beramiz!",
+        f"<b>{fancy('BUYURTMA QABUL QILINDI')}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>ID</b>\n<code>#{jap_order_id}</code>\n\n"
+        f"<b>Miqdor</b> {qty} ta\n"
+        f"<b>To'lov</b> {price_line}\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Bajarilishi bilan xabar beramiz.</i>",
         parse_mode="HTML",
     )
 
@@ -1530,22 +1861,31 @@ async def btn_my_orders(message: types.Message, state: FSMContext):
     await state.clear()
     orders = await db.get_user_orders(message.from_user.id, limit=10)
     if not orders:
-        await message.answer("📦 Sizda hali buyurtmalar yo'q.", reply_markup=main_kb())
+        await message.answer(
+            f"<b>{fancy('BUYURTMALARIM')}</b>\n"
+            f"{DIVIDER}\n\n"
+            "Sizda hali buyurtmalar yo'q.\n\n"
+            "<i>«Buyurtma berish» tugmasi orqali\n"
+            "birinchi buyurtmangizni bering.</i>",
+            reply_markup=main_kb(),
+            parse_mode="HTML",
+        )
         return
-    lines = ["📦 <b>Oxirgi buyurtmalaringiz:</b>\n"]
+    lines = [f"<b>{fancy('BUYURTMALARIM')}</b>\n{DIVIDER}\n"]
     refill_btns = []
     for o in orders:
         paid_txt = fmt_price(int(o["uzs_paid"] or 0))
         lines.append(
-            f"• <code>#{o['jap_order_id']}</code> | {esc(str(o['service_name'])[:26])} | "
-            f"{o['quantity']} ta | {paid_txt} | {esc(o['status'])}"
+            f"<code>#{o['jap_order_id']}</code> · {esc(str(o['service_name'])[:24])}\n"
+            f"{o['quantity']} ta · {paid_txt} · {esc(o['status'])}"
         )
         refill_btns.append(
-            InlineKeyboardButton(text=f"♻️ Refill #{o['jap_order_id']}", callback_data=f"refill:{o['jap_order_id']}")
+            _btn(f"Refill #{o['jap_order_id']}", f"refill:{o['jap_order_id']}")
         )
     ikb_rows = [refill_btns[i : i + 2] for i in range(0, len(refill_btns), 2)]
+    lines.append(f"\n{DIVIDER_SM}\n<i>Muammo bo'lsa — Refill tugmasini bosing.</i>")
     await message.answer(
-        "\n".join(lines),
+        "\n\n".join(lines),
         reply_markup=InlineKeyboardMarkup(inline_keyboard=ikb_rows) if ikb_rows else main_kb(),
         parse_mode="HTML",
     )
@@ -1561,33 +1901,43 @@ async def cb_refill_order(callback: types.CallbackQuery):
     # Egalik tekshiruvi: faqat o'z buyurtmangizni tiklaysiz
     order = await db.get_order(jap_order_id)
     if not order or int(order["user_id"]) != callback.from_user.id:
-        await callback.answer("⛔ Bu buyurtma sizga tegishli emas.", show_alert=True)
+        await callback.answer("Bu buyurtma sizga tegishli emas.", show_alert=True)
         return
     try:
         res = await jap_api.refill_order(jap_order_id)
         if isinstance(res, dict) and res.get("error"):
-            await callback.answer("⚠️ Bu buyurtma uchun Refill mavjud emas yoki muddati tugagan.", show_alert=True)
+            await callback.answer("Bu buyurtma uchun Refill mavjud emas yoki muddati tugagan.", show_alert=True)
         else:
-            await callback.answer("♻️ Qayta tiklash (Refill) so'rovi yuborildi!", show_alert=True)
+            await callback.answer("Qayta tiklash so'rovi yuborildi.", show_alert=True)
     except Exception:
-        await callback.answer("⚠️ Refill so'rovida xatolik yuz berdi.", show_alert=True)
+        await callback.answer("Refill so'rovida xatolik yuz berdi.", show_alert=True)
 
 
 @dp.message(F.text == "📖 Qo'llanma")
 async def btn_guide(message: types.Message, state: FSMContext):
     await state.clear()
+    guide_title = fancy("QO'LLANMA")
     await message.answer(
-        "📖 <b>Qo'llanma va tez-tez so'raladigan savollar:</b>\n\n"
-        "1️⃣ <b>Link (havola) qanday olinadi?</b>\n"
-        "• Telegram: kanal/guruh yoki post ustiga bosib <i>Havolani nusxalash</i>.\n"
-        "• Instagram / TikTok / YouTube: profil yoki video ustidagi 3 nuqta → <i>Ulashish → Havolani nusxalash</i>.\n\n"
-        "2️⃣ <b>Buyurtma qancha vaqtda ketadi?</b>\n"
-        "Odatda 1–15 daqiqa ichida boshlanadi. Katta hajmdagi buyurtmalar 1–24 soat ichida bosqichma-bosqich bajariladi.\n\n"
-        "3️⃣ <b>Garant (Kafolat) nima?</b>\n"
-        "• ♻️ <b>30/60/90/365 Kun / Umrbod</b> — agar obunachi tushib ketsa, <b>📦 Buyurtmalarim</b> ichidagi <b>♻️ Refill</b> tugmasi orqali bepul qayta tiklanadi.\n"
-        "• 🔥 <b>Arzon / ⚡ Kafolatsiz</b> — arzon narxli, lekin tushib ketsa qayta tiklanmaydi.\n\n"
-        "4️⃣ <b>Buyurtma bekor bo'lsa nima bo'ladi?</b>\n"
-        "Pul avtomatik tarzda balansingizga qaytariladi!",
+        f"<b>{guide_title}</b>\n"
+        f"{DIVIDER}\n\n"
+        "<b>1. Havola qanday olinadi?</b>\n"
+        "Telegram: kanal/post ustiga bosib\n"
+        "<i>Havolani nusxalash</i>\n"
+        "Instagram / TikTok / YouTube: ⋮ →\n"
+        "<i>Ulashish → Havolani nusxalash</i>\n\n"
+        "<b>2. Buyurtma qachon boshlanadi?</b>\n"
+        "Odatda 1–15 daqiqa ichida.\n"
+        "Katta hajm — 1–24 soat bosqichma-bosqich.\n\n"
+        "<b>3. Kafolat (Refill) nima?</b>\n"
+        "30/60/90/365 kun yoki umrbod.\n"
+        "Obunachi tushsa, «Buyurtmalarim» dagi\n"
+        "Refill tugmasi orqali bepul tiklanadi.\n"
+        "Arzon / kafolatsiz xizmatlar tiklanmaydi.\n\n"
+        "<b>4. Buyurtma bekor bo'lsa?</b>\n"
+        "Pul avtomatik balansingizga qaytadi.\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Bepul xizmatlar ham bor —\n"
+        "«Tekin nakrutka» tugmasini bosing.</i>",
         reply_markup=main_kb(),
         parse_mode="HTML",
     )
@@ -1598,38 +1948,42 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
     await state.clear()
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="✍️ Adminga yozish", url="https://t.me/wenzone72")]
+            [InlineKeyboardButton(text="Adminga yozish", url="https://t.me/wenzone72")]
         ]
     )
     await message.answer(
-        "☎️ <b>Admin bilan bog'lanish</b>\n\n"
-        "Savol, taklif yoki to'lov/buyurtma bo'yicha muammo bo'lsa, adminga yozing: @wenzone72",
+        f"<b>{fancy('ADMIN BILAN ALOQA')}</b>\n"
+        f"{DIVIDER}\n\n"
+        "Savol, taklif yoki muammo bo'lsa\n"
+        "adminga murojaat qiling.\n\n"
+        f"{DIVIDER_SM}\n"
+        "<b>@wenzone72</b>",
         reply_markup=ikb,
         parse_mode="HTML",
     )
 
 
 VNUM_PRODUCTS = [
-    ("telegram", "📱 Telegram"),
-    ("whatsapp", "💬 WhatsApp"),
-    ("instagram", "📸 Instagram"),
-    ("tiktok", "🎵 TikTok"),
-    ("facebook", "📘 Facebook"),
-    ("twitter", "🐦 Twitter / X"),
-    ("google", "🔍 Google / Gmail"),
-    ("youtube", "▶️ YouTube"),
-    ("discord", "💜 Discord"),
-    ("tinder", "🔥 Tinder"),
-    ("uber", "🚕 Uber"),
-    ("amazon", "🛒 Amazon"),
-    ("paypal", "💳 PayPal"),
-    ("line", "💚 Line"),
-    ("viber", "📞 Viber"),
-    ("signal", "🔒 Signal"),
-    ("snapchat", "👻 Snapchat"),
-    ("microsoft", "🪟 Microsoft"),
-    ("openai", "🤖 OpenAI / ChatGPT"),
-    ("steam", "🎮 Steam"),
+    ("telegram", "Telegram"),
+    ("whatsapp", "WhatsApp"),
+    ("instagram", "Instagram"),
+    ("tiktok", "TikTok"),
+    ("facebook", "Facebook"),
+    ("twitter", "Twitter / X"),
+    ("google", "Google / Gmail"),
+    ("youtube", "YouTube"),
+    ("discord", "Discord"),
+    ("tinder", "Tinder"),
+    ("uber", "Uber"),
+    ("amazon", "Amazon"),
+    ("paypal", "PayPal"),
+    ("line", "Line"),
+    ("viber", "Viber"),
+    ("signal", "Signal"),
+    ("snapchat", "Snapchat"),
+    ("microsoft", "Microsoft"),
+    ("openai", "OpenAI / ChatGPT"),
+    ("steam", "Steam"),
 ]
 
 # 5SIM davlat kodlari -> bayroq
@@ -1801,9 +2155,7 @@ async def _vnum_country_names() -> dict[str, str]:
 def _vnum_country_label(code: str) -> str:
     flag = _VNUM_FLAGS.get(code)
     name = _VNUM_COUNTRY_NAMES.get(code) or code.replace("_", " ").capitalize()
-    if flag:
-        return f"{flag} {name}"
-    return f"🏳️ {name}"
+    return f"{flag} {name}" if flag else name
 
 
 def _vnum_price_uzs(cost_rub: float) -> int:
@@ -1824,7 +2176,7 @@ def _vnum_products_kb() -> InlineKeyboardMarkup:
     rows = []
     pair: list[InlineKeyboardButton] = []
     for key, label in VNUM_PRODUCTS:
-        pair.append(InlineKeyboardButton(text=label, callback_data=f"vnum:{key}"))
+        pair.append(_btn(label, f"vnum:{key}"))
         if len(pair) == 2:
             rows.append(pair)
             pair = []
@@ -1836,20 +2188,24 @@ def _vnum_products_kb() -> InlineKeyboardMarkup:
 def _vnum_maintenance_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="✍️ Adminga yozish", url="https://t.me/wenzone72")]
+            [InlineKeyboardButton(text="Adminga yozish", url="https://t.me/wenzone72")]
         ]
     )
 
 
 VNUM_MAINTENANCE_TEXT = (
-    "🛠 <b>Virtual raqamlar — ta'mirlash ishlari</b>\n\n"
+    "<b>VIRTUAL RAQAMLAR</b>\n"
+    f"{DIVIDER}\n\n"
+    "<b>Ta'mirlash ishlari davom etmoqda</b>\n\n"
     "Hozircha bu bo'lim vaqtincha ishlamayapti.\n"
-    "Biz raqam provayderini almashtiryapmiz — narxlar va mavjud raqamlar "
-    "tekshirilmoqda.\n\n"
-    "⏳ <b>Tez orada ishga tushadi.</b>\n\n"
-    "Bu vaqt ichida SMM xizmatlarimiz (obunachilar, layklar, ko'rishlar) "
-    "to'liq ishlayapti.\n\n"
-    "Savolingiz bo'lsa, adminga yozing 👇"
+    "Biz raqam provayderini almashtiryapmiz —\n"
+    "narxlar va mavjud raqamlar tekshirilmoqda.\n\n"
+    "<b>Tez orada ishga tushadi.</b>\n\n"
+    f"{DIVIDER_SM}\n"
+    "Bu vaqt ichida SMM xizmatlarimiz\n"
+    "(obunachilar, layklar, ko'rishlar)\n"
+    "<b>to'liq ishlayapti</b>.\n\n"
+    "Savolingiz bo'lsa, adminga yozing."
 )
 
 
@@ -1865,16 +2221,19 @@ async def btn_virtual_numbers(message: types.Message, state: FSMContext):
         return
     if not config.FIVESIM_API_KEY:
         await message.answer(
-            "⚠️ <b>Virtual raqamlar hozircha o'chirilgan.</b>\n\n"
+            "<b>Virtual raqamlar hozircha o'chirilgan.</b>\n\n"
             "Admin <code>FIVESIM_API_KEY</code> ni sozlashi kerak.",
             reply_markup=main_kb(),
             parse_mode="HTML",
         )
         return
     await message.answer(
-        "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
-        "Qaysi xizmat uchun raqam kerak?\n"
-        "<i>Narxlar avtomatik hisoblanadi va balansingizdan yechiladi.</i>",
+        f"<b>{fancy('VIRTUAL RAQAMLAR')}</b>\n"
+        f"{DIVIDER}\n\n"
+        "SMS-aktivatsiya uchun raqam oling.\n\n"
+        "Qaysi xizmat uchun raqam kerak?\n\n"
+        "<i>Narxlar avtomatik hisoblanadi va\n"
+        "balansingizdan yechiladi.</i>",
         reply_markup=_vnum_products_kb(),
         parse_mode="HTML",
     )
@@ -1883,10 +2242,10 @@ async def btn_virtual_numbers(message: types.Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("vnum:"))
 async def cb_vnum_service(callback: types.CallbackQuery):
     if config.VNUM_MAINTENANCE:
-        await callback.answer("🛠 Bo'lim ta'mirlashda.", show_alert=True)
+        await callback.answer("Bo'lim ta'mirlashda.", show_alert=True)
         return
     product = callback.data.split(":", 1)[1]
-    await callback.answer("⏳ Narxlar yuklanmoqda...")
+    await callback.answer("Narxlar yuklanmoqda...")
     try:
         await _vnum_country_names()
     except Exception:
@@ -1940,7 +2299,7 @@ async def cb_vnum_service(callback: types.CallbackQuery):
     if not shown:
         if net_error:
             text = (
-                f"⚠️ <b>5SIM serveriga ulanib bo'lmadi</b>\n\n"
+                f"<b>5SIM serveriga ulanib bo'lmadi</b>\n\n"
                 f"<i>Xizmat: {label}</i>\n\n"
                 "Sabablari:\n"
                 "• 5SIM API kaliti noto'g'ri yoki muddati tugagan\n"
@@ -1949,30 +2308,33 @@ async def cb_vnum_service(callback: types.CallbackQuery):
             )
         else:
             text = (
-                f"⚠️ <b>{label}</b> uchun hozircha bo'sh raqam yo'q.\n\n"
+                f"<b>{label}</b> uchun hozircha bo'sh raqam yo'q.\n\n"
                 "Boshqa xizmat yoki keyinroq urinib ko'ring."
             )
         await _safe_edit(
             callback.message,
             text,
-            [[InlineKeyboardButton(text="🔙 Orqaga", callback_data="vnum_back")]],
+            [[_btn("Orqaga", "vnum_back")]],
         )
         return
 
     rows = []
     for uzs_price, code, _rub in shown:
         rows.append([
-            InlineKeyboardButton(
-                text=f"{_vnum_country_label(code)} — {fmt_uzs(uzs_price)} so'm",
-                callback_data=f"vbuy:{product}:{code}",
+            _btn(
+                f"{_vnum_country_label(code)} — {fmt_uzs(uzs_price)} so'm",
+                f"vbuy:{product}:{code}",
             )
         ])
-    rows.append([InlineKeyboardButton(text="🔙 Orqaga", callback_data="vnum_back")])
+    rows.append([_btn("Orqaga", "vnum_back")])
 
     text = (
-        f"📞 <b>{label}</b> — davlatni tanlang\n\n"
-        f"Mavjud davlatlar: <b>{total}</b> ta\n"
-        f"<i>Eng arzonlari yuqorida. Narx ustama bilan.</i>"
+        f"<b>{fancy(label)}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>Mavjud davlatlar</b> {total} ta\n\n"
+        "<i>Eng arzonlari yuqorida.\n"
+        "Narx ustama bilan hisoblangan.</i>\n\n"
+        "Davlatni tanlang:"
     )
     await _safe_edit(callback.message, text, rows)
 
@@ -1989,7 +2351,8 @@ async def cb_vnum_back(callback: types.CallbackQuery):
         return
     await _safe_edit(
         callback.message,
-        "📞 <b>Virtual raqamlar (SMS aktivatsiya)</b>\n\n"
+        f"<b>{fancy('VIRTUAL RAQAMLAR')}</b>\n"
+        f"{DIVIDER}\n\n"
         "Qaysi xizmat uchun raqam kerak?",
         _vnum_products_kb().inline_keyboard,
     )
@@ -2007,11 +2370,11 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
     user_id = callback.from_user.id
 
     if config.VNUM_MAINTENANCE:
-        await callback.answer("🛠 Bo'lim ta'mirlashda. Tez orada ishga tushadi.", show_alert=True)
+        await callback.answer("Bo'lim ta'mirlashda. Tez orada ishga tushadi.", show_alert=True)
         return
 
     if not config.FIVESIM_API_KEY:
-        await callback.answer("⚠️ Virtual raqamlar hozircha o'chirilgan (admin sozlashi kerak).", show_alert=True)
+        await callback.answer("Virtual raqamlar hozircha o'chirilgan (admin sozlashi kerak).", show_alert=True)
         return
 
     # --- NARXNI SERVERDA QAYTA HISOBLAYMIZ ---
@@ -2020,7 +2383,7 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
         prices = await fivesim_api.get_prices(product)
     except Exception as e:
         logger.warning(f"5SIM narx olish xato: {e}")
-        await callback.answer("⚠️ Narxni tekshirib bo'lmadi. Keyinroq urinib ko'ring.", show_alert=True)
+        await callback.answer("Narxni tekshirib bo'lmadi. Keyinroq urinib ko'ring.", show_alert=True)
         return
 
     # Narx AYNAN tanlangan davlat uchun hisoblanadi (eng arzon davlat emas!)
@@ -2042,7 +2405,7 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
 
     if min_cost_rub is None:
         await callback.answer(
-            "⚠️ Bu davlatda raqam tugagan. Boshqa davlat tanlang.", show_alert=True
+            "Bu davlatda raqam tugagan. Boshqa davlat tanlang.", show_alert=True
         )
         return
 
@@ -2050,14 +2413,14 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
 
     # Ketma-ket ikki marta bosishdan himoya (ikki raqam sotib olinmasin)
     if user_id in _VNUM_BUSY:
-        await callback.answer("⏳ Oldingi so'rov bajarilmoqda...", show_alert=True)
+        await callback.answer("Oldingi so'rov bajarilmoqda...", show_alert=True)
         return
     _VNUM_BUSY.add(user_id)
     try:
         bal = await db.get_balance(user_id)
         if bal < uzs_price:
             await callback.answer(
-                f"❌ Balans yetarli emas! Kerak: {fmt_uzs(uzs_price)} so'm", show_alert=True
+                f"Balans yetarli emas. Kerak: {fmt_uzs(uzs_price)} so'm", show_alert=True
             )
             return
 
@@ -2071,17 +2434,17 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
             err = ""
             if isinstance(res, dict):
                 err = str(res.get("error") or "")
-            alert = "⚠️ Hozircha bu davlatda bo'sh raqam yo'q. Boshqasini tanlang."
+            alert = "Hozircha bu davlatda bo'sh raqam yo'q. Boshqasini tanlang."
             if "no free phones" in err.lower() or "no numbers" in err.lower():
-                alert = "⚠️ Bu davlatda raqam tugagan. Boshqa davlat tanlang."
+                alert = "Bu davlatda raqam tugagan. Boshqa davlat tanlang."
             elif "balance" in err.lower():
                 logger.error("5SIM balans tugadi")
-                alert = "⚠️ Texnik xatolik. Admin xabardor qilindi."
+                alert = "Texnik xatolik. Admin xabardor qilindi."
                 for aid in config.ADMIN_IDS:
                     try:
                         await bot.send_message(
                             aid,
-                            "⚠️ 5SIM balans/xatolik. <code>/fivesim</code> bilan tekshiring.",
+                            "5SIM balans/xatolik. <code>/fivesim</code> bilan tekshiring.",
                             parse_mode="HTML",
                         )
                     except Exception:
@@ -2096,7 +2459,7 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
                 await fivesim_api.cancel_order(order_id)
             except Exception:
                 pass
-            await callback.answer("❌ Balans yetarli emas!", show_alert=True)
+            await callback.answer("Balans yetarli emas.", show_alert=True)
             return
 
         # Egalikni eslab qolamiz — boshqa foydalanuvchi bu buyurtmaga tegmasin
@@ -2110,19 +2473,22 @@ async def cb_vnum_buy(callback: types.CallbackQuery):
 
         ikb = InlineKeyboardMarkup(
             inline_keyboard=[
-                [InlineKeyboardButton(text="✅ Kod keldi / Tugatish", callback_data=f"vfinish:{order_id}")],
-                [InlineKeyboardButton(text="❌ Bekor qilish", callback_data=f"vcancel:{order_id}")],
+                [_btn("Kod keldi · Tugatish", f"vfinish:{order_id}")],
+                [_btn("Bekor qilish", f"vcancel:{order_id}")],
             ]
         )
         prod_label = dict(VNUM_PRODUCTS).get(product, product.capitalize())
         await callback.message.edit_text(
-            f"✅ <b>Raqam olindi!</b>\n\n"
-            f"📱 Xizmat: <b>{prod_label}</b>\n"
-            f"🌍 Davlat: <b>{_vnum_country_label(country)}</b>\n"
-            f"📞 Raqam: <code>{esc(phone)}</code>\n"
-            f"💰 Narxi: <b>{fmt_uzs(uzs_price)} so'm</b>\n\n"
-            "⏳ <i>SMS-kod kelishini kutyapman (avtomatik yuboriladi)...</i>\n"
-            "<i>Kod kelgach «Tugatish» ni bosing yoki bekor qiling.</i>",
+            f"<b>{fancy('RAQAM OLINDI')}</b>\n"
+            f"{DIVIDER}\n\n"
+            f"<b>Xizmat</b> {prod_label}\n"
+            f"<b>Davlat</b> {_vnum_country_label(country)}\n"
+            f"<b>Raqam</b>\n<code>{esc(phone)}</code>\n"
+            f"<b>Narxi</b> {fmt_uzs(uzs_price)} so'm\n\n"
+            f"{DIVIDER_SM}\n"
+            "<i>SMS-kod kelishini kutyapman.\n"
+            "Kod kelgach «Tugatish» ni bosing\n"
+            "yoki bekor qiling.</i>",
             reply_markup=ikb,
             parse_mode="HTML",
         )
@@ -2142,7 +2508,7 @@ async def cb_vnum_finish(callback: types.CallbackQuery):
     # Egalik: faqat o'z raqamingizni yakunlaysiz
     owner = _VNUM_OWNER.get(order_id)
     if owner is not None and owner != callback.from_user.id:
-        await callback.answer("⛔ Bu raqam sizga tegishli emas.", show_alert=True)
+        await callback.answer("Bu raqam sizga tegishli emas.", show_alert=True)
         return
     if order_id in _VNUM_DONE:
         await callback.answer("Bu buyurtma allaqachon yopilgan.", show_alert=True)
@@ -2152,7 +2518,13 @@ async def cb_vnum_finish(callback: types.CallbackQuery):
         await fivesim_api.finish_order(order_id)
     except Exception:
         pass
-    await callback.message.edit_text("✅ <b>Buyurtma yakunlandi.</b>\nRahmat!")
+    await callback.message.edit_text(
+        f"<b>{fancy('BUYURTMA YAKUNLANDI')}</b>\n"
+        f"{DIVIDER}\n\n"
+        "Rahmat! Xizmatimizdan foydalanganingiz uchun\n"
+        "tashakkur.",
+        parse_mode="HTML",
+    )
     await callback.answer()
 
 
@@ -2182,7 +2554,7 @@ async def cb_vnum_cancel(callback: types.CallbackQuery):
     except Exception as e:
         logger.warning(f"vnum order o'qish xato: {e}")
     if rec is not None and int(rec["user_id"]) != user_id:
-        await callback.answer("⛔ Bu raqam sizga tegishli emas.", show_alert=True)
+        await callback.answer("Bu raqam sizga tegishli emas.", show_alert=True)
         return
 
     _VNUM_DONE.add(order_id)  # watcher ikkinchi marta pul qaytarmasin
@@ -2191,7 +2563,7 @@ async def cb_vnum_cancel(callback: types.CallbackQuery):
     except Exception as e:
         logger.exception(f"5SIM cancel xato: {e}")
         _VNUM_DONE.discard(order_id)
-        await callback.answer("⚠️ Bekor qilishda xatolik. Keyinroq urinib ko'ring.", show_alert=True)
+        await callback.answer("Bekor qilishda xatolik. Keyinroq urinib ko'ring.", show_alert=True)
         return
 
     if isinstance(res, dict) and res.get("status") == "CANCELED":
@@ -2203,21 +2575,29 @@ async def cb_vnum_cancel(callback: types.CallbackQuery):
             logger.exception(f"vnum refund xato: {e}")
         if refunded and amount > 0:
             text = (
-                "♻️ <b>Buyurtma bekor qilindi.</b>\n\n"
-                f"<b>{fmt_uzs(amount)} so'm</b> balansingizga qaytarildi."
+                f"<b>{fancy('BEKOR QILINDI')}</b>\n"
+                f"{DIVIDER}\n\n"
+                f"<b>{fmt_uzs(amount)} so'm</b>\n"
+                "balansingizga qaytarildi."
             )
         elif refunded:
-            text = "♻️ <b>Buyurtma bekor qilindi.</b>"
+            text = (
+                f"<b>{fancy('BEKOR QILINDI')}</b>\n"
+                f"{DIVIDER}\n\n"
+                "Buyurtma yopildi."
+            )
         else:
             text = (
-                "♻️ <b>Buyurtma bekor qilindi.</b>\n\n"
-                "<i>Agar pul yechilgan bo'lsa, admin tekshiradi.</i>"
+                f"<b>{fancy('BEKOR QILINDI')}</b>\n"
+                f"{DIVIDER}\n\n"
+                "<i>Agar pul yechilgan bo'lsa,\n"
+                "admin tekshiradi.</i>"
             )
-        await callback.message.edit_text(text)
+        await callback.message.edit_text(text, parse_mode="HTML")
     else:
         _VNUM_DONE.discard(order_id)
         await callback.answer(
-            "⚠️ Bekor qilib bo'lmadi (kod kelgan yoki vaqt o'tgan bo'lishi mumkin).",
+            "Bekor qilib bo'lmadi (kod kelgan yoki vaqt o'tgan bo'lishi mumkin).",
             show_alert=True,
         )
 
@@ -2240,9 +2620,10 @@ async def _watch_vnum_sms(order_id: int, user_id: int, phone: str, uzs_price: in
                     pass
                 await bot.send_message(
                     user_id,
-                    f"📩 <b>SMS-kod keldi!</b>\n\n"
-                    f"📞 Raqam: <code>{esc(phone)}</code>\n"
-                    f"🔑 Kod: <code>{esc(code)}</code>",
+                    f"<b>{fancy('SMS KOD KELDI')}</b>\n"
+                    f"{DIVIDER}\n\n"
+                    f"<b>Raqam</b>\n<code>{esc(phone)}</code>\n"
+                    f"<b>Kod</b>\n<code>{esc(code)}</code>",
                     parse_mode="HTML",
                 )
                 return
@@ -2258,7 +2639,10 @@ async def _watch_vnum_sms(order_id: int, user_id: int, phone: str, uzs_price: in
                 if refunded:
                     await bot.send_message(
                         user_id,
-                        f"⌛ Vaqt tugadi ({esc(phone)}). <b>{fmt_uzs(uzs_price)} so'm</b> "
+                        f"<b>{fancy('VAQT TUGADI')}</b>\n"
+                        f"{DIVIDER}\n\n"
+                        f"<code>{esc(phone)}</code>\n\n"
+                        f"<b>{fmt_uzs(uzs_price)} so'm</b>\n"
                         "balansingizga qaytarildi.",
                         parse_mode="HTML",
                     )
@@ -2274,28 +2658,28 @@ async def cmd_fivesim(message: types.Message):
         return
     if not config.FIVESIM_API_KEY:
         await message.answer(
-            "❌ <b>FIVESIM_API_KEY yo'q.</b>\n\n"
+            "<b>FIVESIM_API_KEY yo'q.</b>\n\n"
             "Render → Environment → <code>FIVESIM_API_KEY</code> qo'shing.\n"
             "Kalit: https://5sim.net → Profil → API",
             parse_mode="HTML",
         )
         return
-    lines = ["📞 <b>5SIM holati</b>\n"]
+    lines = [f"<b>5SIM HOLATI</b>\n{DIVIDER}\n"]
     try:
         prof = await fivesim_api.get_balance()
         bal = prof.get("balance", "?")
         cur = prof.get("currency", "")
-        lines.append(f"💰 Balans: <b>{bal} {cur}</b>")
-        lines.append(f"📧 Email: <code>{prof.get('email', '?')}</code>")
+        lines.append(f"<b>Balans</b> {bal} {cur}")
+        lines.append(f"<b>Email</b> <code>{prof.get('email', '?')}</code>")
         try:
             if float(bal) <= 0:
-                lines.append("\n⚠️ <b>Balans 0!</b> Raqam sotib olib bo'lmaydi.")
+                lines.append("\n<b>Balans 0.</b> Raqam sotib olib bo'lmaydi.")
         except (TypeError, ValueError):
             pass
     except Exception as e:
-        lines.append(f"❌ Profil olinmadi: <code>{esc(e)}</code>")
-    lines.append(f"\n💱 RUB_TO_UZS: <b>{config.RUB_TO_UZS}</b>")
-    lines.append(f"📈 VNUM_MARKUP: <b>{config.VNUM_MARKUP_PERCENT}%</b>")
+        lines.append(f"<b>Profil olinmadi</b> <code>{esc(e)}</code>")
+    lines.append(f"\n<b>RUB_TO_UZS</b> {config.RUB_TO_UZS}")
+    lines.append(f"<b>VNUM_MARKUP</b> {config.VNUM_MARKUP_PERCENT}%")
     await message.answer("\n".join(lines), parse_mode="HTML")
 
 
@@ -2311,18 +2695,21 @@ async def cmd_admin(message: types.Message):
     except Exception:
         pass
     await message.answer(
-        "🔐 <b>@smmexo_bot Admin Panel</b>\n\n"
-        f"👥 Foydalanuvchilar: <b>{st['users']}</b>\n"
-        f"📦 Jami buyurtmalar: <b>{st['orders']}</b>\n"
-        f"💰 Tasdiqlangan to'lovlar: <b>{fmt_uzs(st['uzs_topups'])} so'm</b>\n"
-        f"🛒 Buyurtmalar summasi: <b>{fmt_uzs(st['uzs_spent'])} so'm</b>\n"
-        f"💵 JAP Panel balansi: <b>{jap_bal}</b>\n\n"
-        "📢 Barchaga xabar yuborish: /rassilka\n"
-        "👥 Foydalanuvchilar va kirimlar: /users\n"
-        "💰 Balans qo'shish/ayirish: <code>/addbal ID SUMMA</code>\n"
-        "🔄 Xizmatlarni yangilash: /sync\n"
-        "⏱ Avtosinxronlash holati: /autosync\n"
-        "🔍 API diagnostika: /diag",
+        "<b>@smmexo_bot · ADMIN PANEL</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>Foydalanuvchilar</b> {st['users']}\n"
+        f"<b>Jami buyurtmalar</b> {st['orders']}\n"
+        f"<b>Tasdiqlangan to'lovlar</b> {fmt_uzs(st['uzs_topups'])} so'm\n"
+        f"<b>Buyurtmalar summasi</b> {fmt_uzs(st['uzs_spent'])} so'm\n"
+        f"<b>Panel balansi</b> {jap_bal}\n\n"
+        f"{DIVIDER_SM}\n"
+        "<b>Buyruqlar</b>\n"
+        "/rassilka — barchaga xabar\n"
+        "/users — foydalanuvchilar va kirimlar\n"
+        "/addbal ID SUMMA — balans o'zgartirish\n"
+        "/sync — xizmatlarni yangilash\n"
+        "/autosync — avtosinxronlash holati\n"
+        "/diag — API diagnostika",
         parse_mode="HTML",
     )
 
@@ -2332,13 +2719,13 @@ async def cmd_sync(message: types.Message, state: FSMContext):
     if message.from_user.id not in config.ADMIN_IDS:
         return
     await state.clear()
-    status_msg = await message.answer("⏳ Panel API'dan barcha xizmatlar yuklanmoqda...")
+    status_msg = await message.answer("Panel API'dan barcha xizmatlar yuklanmoqda...")
     try:
         services = await reload_services()
     except Exception as e:
         logger.exception(f"sync error: {e}")
         await status_msg.edit_text(
-            "⚠️ <b>Xizmatlarni yuklab bo'lmadi.</b>\n\n"
+            "<b>Xizmatlarni yuklab bo'lmadi.</b>\n\n"
             f"<code>{esc(e)}</code>\n\n"
             "JAP_API_URL va JAP_API_KEY ni tekshiring.",
             parse_mode="HTML",
@@ -2346,7 +2733,7 @@ async def cmd_sync(message: types.Message, state: FSMContext):
         return
     if not services:
         await status_msg.edit_text(
-            "⚠️ API <b>0 ta</b> xizmat qaytardi.\n"
+            "API <b>0 ta</b> xizmat qaytardi.\n"
             "Panel API manzili/kaliti yoki javob formati noto'g'ri bo'lishi mumkin.",
             parse_mode="HTML",
         )
@@ -2357,13 +2744,15 @@ async def cmd_sync(message: types.Message, state: FSMContext):
     )
     group_count = sum(len(v) for v in _BY_PLATFORM_GROUP.values())
     await status_msg.edit_text(
-        f"✅ <b>Katalog yangilandi!</b>\n\n"
-        f"📦 Xizmatlar: <b>{len(services)}</b> ta\n"
-        f"🗂 Platformalar: <b>{len(_PLATFORMS)}</b> ta\n"
-        f"📁 Bo'limlar: <b>{group_count}</b> ta\n\n"
-        f"📋 {cat_line}\n\n"
-        f"🔄 Avtomatik sinxronlash: <b>har {config.SYNC_INTERVAL_MINUTES:g} daqiqada</b>\n"
-        "💾 Kesh <code>services_cache.json</code> ga saqlandi.",
+        f"<b>Katalog yangilandi</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>Xizmatlar</b> {len(services)} ta\n"
+        f"<b>Platformalar</b> {len(_PLATFORMS)} ta\n"
+        f"<b>Bo'limlar</b> {group_count} ta\n\n"
+        f"{cat_line}\n\n"
+        f"{DIVIDER_SM}\n"
+        f"Avtomatik sinxronlash: har {config.SYNC_INTERVAL_MINUTES:g} daqiqada\n"
+        "Kesh <code>services_cache.json</code> ga saqlandi.",
         parse_mode="HTML",
     )
 
@@ -2385,10 +2774,12 @@ async def cmd_autosync(message: types.Message):
         last = "hali yuklanmagan"
 
     await message.answer(
-        "🔄 <b>Avtomatik sinxronlash</b>\n\n"
-        f"⏱ Interval: <b>har {config.SYNC_INTERVAL_MINUTES:g} daqiqada</b>\n"
-        f"📦 Keshdagi xizmatlar: <b>{len(_SERVICES_CACHE)}</b> ta\n"
-        f"🕐 Oxirgi yangilanish: <b>{last}</b>\n\n"
+        "<b>Avtomatik sinxronlash</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>Interval</b> har {config.SYNC_INTERVAL_MINUTES:g} daqiqada\n"
+        f"<b>Keshdagi xizmatlar</b> {len(_SERVICES_CACHE)} ta\n"
+        f"<b>Oxirgi yangilanish</b> {last}\n\n"
+        f"{DIVIDER_SM}\n"
         "<i>Panelda narx yoki xizmat o'zgarsa, bot o'zi olib keladi — "
         "qo'lda /sync qilish shart emas.</i>",
         parse_mode="HTML",
@@ -2405,37 +2796,37 @@ async def cmd_diag(message: types.Message, state: FSMContext):
 
     host = urlparse(config.JAP_API_URL).netloc or "(bo'sh)"
     lines = [
-        "🔍 <b>API diagnostika</b>\n",
-        f"🌐 Manzil: <code>{host}</code>",
-        f"🔑 Kalit: {'bor ✅' if config.JAP_API_KEY else 'yo`q ❌'}",
-        f"💱 PANEL_CURRENCY: <b>{config.PANEL_CURRENCY}</b>",
-        f"📈 MARKUP_PERCENT: <b>{config.MARKUP_PERCENT}</b>",
-        f"💵 USD_TO_UZS: <b>{config.USD_TO_UZS}</b>\n",
+        "<b>API DIAGNOSTIKA</b>\n",
+        f"<b>Manzil</b> <code>{host}</code>",
+        f"<b>Kalit</b> {'bor' if config.JAP_API_KEY else 'yo`q'}",
+        f"<b>PANEL_CURRENCY</b> {config.PANEL_CURRENCY}",
+        f"<b>MARKUP_PERCENT</b> {config.MARKUP_PERCENT}",
+        f"<b>USD_TO_UZS</b> {config.USD_TO_UZS}\n",
     ]
     try:
         raw = await jap_api.get_raw_services()
         if isinstance(raw, dict):
-            lines.append(f"📦 Javob turi: <b>dict</b> ({len(raw)} kalit)")
+            lines.append(f"<b>Javob turi</b> dict ({len(raw)} kalit)")
             keys = list(raw.keys())[:5]
-            lines.append(f"🔑 Kalitlar: <code>{keys}</code>")
+            lines.append(f"<b>Kalitlar</b> <code>{keys}</code>")
             sample = next((v for v in raw.values() if isinstance(v, dict)), None)
         elif isinstance(raw, list):
-            lines.append(f"📦 Javob turi: <b>list</b> ({len(raw)} element)")
+            lines.append(f"<b>Javob turi</b> list ({len(raw)} element)")
             sample = raw[0] if raw else None
         else:
-            lines.append(f"📦 Javob turi: <b>{type(raw).__name__}</b>")
+            lines.append(f"<b>Javob turi</b> {type(raw).__name__}")
             sample = None
         if isinstance(sample, dict):
-            lines.append(f"🧩 Namuna maydonlar: <code>{list(sample.keys())[:10]}</code>")
+            lines.append(f"<b>Namuna maydonlar</b> <code>{list(sample.keys())[:10]}</code>")
             r = sample.get("rate", sample.get("price"))
-            lines.append(f"💲 Namuna rate: <code>{r}</code>")
+            lines.append(f"<b>Namuna rate</b> <code>{r}</code>")
             try:
                 detected = detect_panel_currency(float(r or 0))
-                lines.append(f"🧭 Aniqlangan valyuta: <b>{detected}</b>")
+                lines.append(f"<b>Aniqlangan valyuta</b> {detected}")
                 conv = calc_uzs_price(float(r or 0), 1000)
-                lines.append(f"➡️ 1000 ta narxi (ustama bilan): <b>{fmt_uzs(conv)} so'm</b>")
+                lines.append(f"<b>1000 ta narxi</b> {fmt_uzs(conv)} so'm")
             except (TypeError, ValueError):
-                lines.append("➡️ Namuna rate raqam emas — formatni tekshirish kerak")
+                lines.append("Namuna rate raqam emas — formatni tekshirish kerak")
 
         # Haqiqiy (xom) kategoriya qiymatlari — guruhlashni tekshirish uchun
         rows = raw if isinstance(raw, list) else []
@@ -2448,27 +2839,27 @@ async def cmd_diag(message: types.Message, state: FSMContext):
             c = str(item.get("category") or "(bo'sh)")
             raw_cats[c] = raw_cats.get(c, 0) + 1
         top = sorted(raw_cats.items(), key=lambda kv: -kv[1])[:8]
-        lines.append("\n🗂 <b>Panel kategoriyalari (xom):</b>")
+        lines.append("\n<b>Panel kategoriyalari (xom)</b>")
         for c, n in top:
             lines.append(f"• <code>{c}</code> — {n} ta")
         if raw_cats:
-            lines.append(f"\n🧭 Guruhlashdan keyin: <b>{len(_PLATFORMS)}</b> platforma")
+            lines.append(f"\n<b>Guruhlashdan keyin</b> {len(_PLATFORMS)} platforma")
             lines.append(
-                "📋 " + ", ".join(
+                "· " + ", ".join(
                     f"{c} ({sum(len(v) for v in _BY_PLATFORM_GROUP.get(c, {}).values())})"
                     for c in _PLATFORMS[:10]
                 )
             )
     except Exception as e:
-        lines.append(f"\n❌ Xato: <code>{esc(e)}</code>")
+        lines.append(f"\n<b>Xato</b> <code>{esc(e)}</code>")
 
     try:
         bal = await jap_api.get_balance()
         lines.append(
-            f"\n💰 Panel balansi: <b>{bal.get('balance', '?')} {bal.get('currency', '')}</b>"
+            f"\n<b>Panel balansi</b> {bal.get('balance', '?')} {bal.get('currency', '')}"
         )
     except Exception as e:
-        lines.append(f"\n💰 Panel balansi olinmadi: <code>{esc(e)}</code>")
+        lines.append(f"\n<b>Panel balansi olinmadi</b> <code>{esc(e)}</code>")
 
     await message.answer("\n".join(lines), parse_mode="HTML")
 
@@ -2481,11 +2872,12 @@ async def cmd_users(message: types.Message):
     if not users:
         await message.answer("Foydalanuvchilar yo'q.")
         return
-    lines = ["👥 <b>Top 25 foydalanuvchilar (kirim bo'yicha):</b>\n"]
+    lines = ["<b>TOP 25 FOYDALANUVCHI</b>", DIVIDER, ""]
     for u in users:
         uname = f"@{u['username']}" if u.get("username") else u.get("full_name", "Noma'lum")
         lines.append(
-            f"• <code>{u['user_id']}</code> | {esc(uname)} | Balans: <b>{fmt_uzs(u['uzs_balance'])}</b> | Kirim: <b>{fmt_uzs(u['total_topup'])} so'm</b>"
+            f"<code>{u['user_id']}</code> · {esc(uname)}\n"
+            f"Balans {fmt_uzs(u['uzs_balance'])} · Kirim {fmt_uzs(u['total_topup'])} so'm\n"
         )
     await message.answer("\n".join(lines), parse_mode="HTML")
 
@@ -2502,10 +2894,10 @@ async def cmd_addbal(message: types.Message):
         uid = int(parts[1])
         amount = int(parts[2])
     except ValueError:
-        await message.answer("❌ ID va summa raqam bo'lishi kerak.")
+        await message.answer("ID va summa raqam bo'lishi kerak.")
         return
     if amount == 0:
-        await message.answer("❌ Summa 0 bo'lmasligi kerak.", parse_mode="HTML")
+        await message.answer("Summa 0 bo'lmasligi kerak.", parse_mode="HTML")
         return
     if amount > 0:
         await db.add_balance(uid, amount)
@@ -2513,7 +2905,7 @@ async def cmd_addbal(message: types.Message):
         # Ayirish: atomik, balans manfiyga tushmaydi
         if not await db.deduct_balance(uid, -amount):
             await message.answer(
-                f"⚠️ <code>{uid}</code> balansida yetarli mablag' yo'q "
+                f"<code>{uid}</code> balansida yetarli mablag' yo'q "
                 f"(joriy: {fmt_uzs(await db.get_balance(uid))} so'm).",
                 parse_mode="HTML",
             )
@@ -2521,8 +2913,8 @@ async def cmd_addbal(message: types.Message):
     new_bal = await db.get_balance(uid)
     sign = "+" if amount > 0 else ""
     await message.answer(
-        f"✅ <code>{uid}</code> balansi <b>{sign}{fmt_uzs(abs(amount))} so'm</b> o'zgardi.\n"
-        f"💳 Yangi balans: <b>{fmt_uzs(new_bal)} so'm</b>",
+        f"<code>{uid}</code> balansi <b>{sign}{fmt_uzs(abs(amount))} so'm</b> o'zgardi.\n"
+        f"<b>Yangi balans</b> {fmt_uzs(new_bal)} so'm",
         parse_mode="HTML",
     )
 
@@ -2537,7 +2929,7 @@ async def cmd_rassilka(message: types.Message, state: FSMContext):
         return
     await state.set_state(AdminBroadcast.waiting_message)
     await message.answer(
-        "📢 <b>Rassilka</b>\n\n"
+        "<b>Rassilka</b>\n\n"
         "Barcha foydalanuvchilarga yuboriladigan xabarni (matn, rasm, video) yuboring.\n"
         "Bekor qilish uchun /cancel yozing.",
         parse_mode="HTML",
@@ -2551,7 +2943,7 @@ async def process_rassilka(message: types.Message, state: FSMContext):
     await state.clear()
     user_ids = await db.get_all_user_ids()
     sent, failed = 0, 0
-    status_msg = await message.answer(f"⏳ Yuborilmoqda... (Jami: {len(user_ids)} ta)")
+    status_msg = await message.answer(f"Yuborilmoqda... (jami: {len(user_ids)} ta)")
     for uid in user_ids:
         try:
             await message.copy_to(uid)
@@ -2560,9 +2952,10 @@ async def process_rassilka(message: types.Message, state: FSMContext):
             failed += 1
         await asyncio.sleep(0.05)
     await status_msg.edit_text(
-        f"✅ <b>Rassilka yakunlandi!</b>\n\n"
-        f"📤 Yetib bordi: <b>{sent} ta</b>\n"
-        f"🚫 Bloklagan / xato: <b>{failed} ta</b>",
+        f"<b>Rassilka yakunlandi</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>Yetib bordi</b> {sent} ta\n"
+        f"<b>Bloklagan / xato</b> {failed} ta",
         parse_mode="HTML",
     )
 
@@ -2578,11 +2971,14 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                 await db.update_order_status(jap_order_id, "completed")
                 await bot.send_message(
                     user_id,
-                    f"🎉 <b>To'liq xizmat bajarildi!</b>\n\n"
-                    f"🆔 Buyurtma: <code>#{jap_order_id}</code>\n"
-                    f"📌 Xizmat: {esc(service_name)}\n"
-                    f"🔢 Miqdor: <b>{qty} ta</b>\n\n"
-                    "🔥 <i>Natija yoqdimi? Sahifangizni yanada tezroq o'stirish va trendga chiqarish uchun yana buyurtma berishingiz mumkin!</i> 👇",
+                    f"<b>{fancy('XIZMAT BAJARILDI')}</b>\n"
+                    f"{DIVIDER}\n\n"
+                    f"<b>Buyurtma</b> <code>#{jap_order_id}</code>\n"
+                    f"<b>Xizmat</b>\n{esc(service_name)}\n"
+                    f"<b>Miqdor</b> {qty} ta\n\n"
+                    f"{DIVIDER_SM}\n"
+                    "<i>Natija yoqdimi? Yana buyurtma berib,\n"
+                    "sahifangizni yanada o'stiring.</i>",
                     reply_markup=main_kb(),
                     parse_mode="HTML",
                 )
@@ -2594,14 +2990,16 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                     # allaqachon yopilgan/qaytarilgan — xabar yubormaymiz
                     return
                 if uzs_paid > 0:
-                    refund_line = f"💰 <b>{fmt_uzs(uzs_paid)} so'm</b> balansingizga avtomatik qaytarildi."
+                    refund_line = f"<b>{fmt_uzs(uzs_paid)} so'm</b>\nbalansingizga qaytarildi."
                 else:
-                    refund_line = "🎁 Bu bepul buyurtma edi — pul yechilmagan."
+                    refund_line = "<i>Bu bepul buyurtma edi —\npul yechilmagan.</i>"
                 await bot.send_message(
                     user_id,
-                    f"♻️ <b>Buyurtma bekor qilindi!</b>\n\n"
-                    f"🆔 Buyurtma: <code>#{jap_order_id}</code>\n"
-                    f"📌 Xizmat: {esc(service_name)}\n"
+                    f"<b>{fancy('BUYURTMA BEKOR QILINDI')}</b>\n"
+                    f"{DIVIDER}\n\n"
+                    f"<b>Buyurtma</b> <code>#{jap_order_id}</code>\n"
+                    f"<b>Xizmat</b>\n{esc(service_name)}\n\n"
+                    f"{DIVIDER_SM}\n"
                     f"{refund_line}",
                     reply_markup=main_kb(),
                     parse_mode="HTML",

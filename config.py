@@ -58,3 +58,6 @@ CONFIRM_REFRESH_SECONDS = int(os.getenv("CONFIRM_REFRESH_SECONDS", "60"))
 
 # Bir foydalanuvchi chekni qayta yuborishi mumkin bo'lgan minimal oraliq (soniya).
 TOPUP_COOLDOWN_SECONDS = int(os.getenv("TOPUP_COOLDOWN_SECONDS", "30"))
+
+# Minimal to'ldirish summasi (so'm). 0 = cheklov yo'q.
+TOPUP_MIN_UZS = int(os.getenv("TOPUP_MIN_UZS", "0"))

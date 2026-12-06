@@ -180,14 +180,14 @@ def check_categories():
     assert "Gift Hadyalar" in tg, f"Gift bo'limi: {list(tg)}"
     ig = main._BY_PLATFORM_GROUP.get("Instagram", {})
     assert "comment" in ig, f"Instagram bo'limlari: {list(ig)}"
-    # ko'rinish: emoji + haqiqiy nom
+    # ko'rinish: emoji'siz, toza nom (premium dizayn)
     label, style = main._group_display("Premium obunachilar")
-    assert label == "⭐️ Premium obunachilar", f"Premium ko'rinishi: {label}"
+    assert label == "Premium obunachilar", f"Premium ko'rinishi: {label}"
     assert style == "primary", style
     label2, _ = main._group_display("Reaksiyalar")
-    assert label2 == "😍 Reaksiyalar", label2
+    assert label2 == "Reaksiyalar", label2
     label3, _ = main._group_display("1-Baza Obunachilar")
-    assert label3 == "👥 1-Baza Obunachilar", label3
+    assert label3 == "1-Baza Obunachilar", label3
 
     # rangli tugma yaratilishi (aiogram style qo'llab-quvvatlashi kerak)
     btn = main._btn("Test", "cb:1", "success")
@@ -210,7 +210,7 @@ def check_categories():
         assert main.calc_uzs_price(main._srv_rate(s), 1000) == 0
     label, style = main._group_display("Tekin Nakrutka")
     assert label == "🎉 Tekin Nakrutka", label
-    assert style == "success", style
+    assert style == "primary", style
 
     # 🎁 TEKIN NAKRUTKA tugmasi katalogning 1-sahifasida bo'lishi shart
     text, kb = main._categories_view(0)
@@ -274,7 +274,7 @@ def check_menu_buttons():
     import main
 
     assert len(main.MENU_BUTTONS) >= 8, main.MENU_BUTTONS
-    for btn in ("🛒 Buyurtma berish", "⬅️ Orqaga", "☎️ Admin", "📞 Virtual raqam"):
+    for btn in ("🛒 Buyurtma berish", "Orqaga", "☎️ Admin", "📞 Virtual raqam"):
         assert btn in main.MENU_BUTTONS, f"Menyuda yo'q: {btn}"
         assert main.is_menu_button(btn), btn
     assert not main.is_menu_button("15000")
@@ -313,7 +313,7 @@ def check_virtual_numbers():
     assert p == 2800, p
     # davlat nomi
     assert main._vnum_country_label("russia").startswith("🇷🇺")
-    assert main._vnum_country_label("unknownland").startswith("🏳️")
+    assert main._vnum_country_label("unknownland") == "Unknownland", main._vnum_country_label("unknownland")
     # xizmatlar ro'yxati
     assert len(main.VNUM_PRODUCTS) >= 10
     keys = [k for k, _ in main.VNUM_PRODUCTS]
