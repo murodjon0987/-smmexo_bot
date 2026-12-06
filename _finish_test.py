@@ -241,20 +241,41 @@ def check_categories():
 
 
 def check_pricing():
-    """Narx: so'mdagi rate ikki marta ko'paymasligi kerak."""
+    """Narx: so'mdagi rate ikki marta ko'paymasligi kerak.
+
+    MUHIM: valyuta BUTUN katalog bo'yicha aniqlanadi (bir panel = bir
+    valyuta). Avval har bir xizmat alohida taxmin qilinardi va 20 so'mlik
+    Reels ko'rishlar "dollar" deb olinib 12 800 ga ko'payardi: 34 so'm
+    o'rniga 435 200 so'm. Endi bunday bo'lmaydi.
+    """
     import main
+
+    # Butun katalog so'mda bo'lsa (median 13 000) — hech narsa ko'paymaydi
+    main._CATALOG_CURRENCY = "UZS"
 
     # 13 000 so'm (panel UZS) -> 70% ustama -> 22 100 so'm
     p_uzs = main.calc_uzs_price(13000, 1000)
     assert p_uzs == 22100, f"UZS narx xato: {p_uzs}"
 
+    # ENG MUHIM: arzon xizmat ham so'mda qoladi (12 800 ga ko'paymaydi)
+    p_cheap = main.calc_uzs_price(20, 1000)
+    assert p_cheap < 1000, f"arzon xizmat shishdi: {p_cheap} (20 so'm -> 435 200 bo'lgan)"
+    p_cheap2 = main.calc_uzs_price(30, 1000)
+    assert p_cheap2 < 1000, f"arzon xizmat shishdi: {p_cheap2}"
+
+    # Faqat panel rostdan dollar bo'lsa ko'paytiriladi
     # 0.90 USD -> 11 520 so'm -> 70% -> 19 600 so'm
-    p_usd = main.calc_uzs_price(0.90, 1000)
+    p_usd = main.calc_uzs_price(0.90, 1000, currency="USD")
     assert p_usd == 19600, f"USD narx xato: {p_usd}"
 
-    # Aniqlash himoyasi
-    assert main.detect_panel_currency(13000) == "UZS"
-    assert main.detect_panel_currency(0.90) == "USD"
+    # Katalog valyutasi median orqali aniqlanadi
+    assert main.detect_catalog_currency(
+        [{"rate": r} for r in (13000, 25000, 20, 50, 13000)]
+    ) == "UZS", "median so'mda bo'lsa UZS bo'lishi kerak"
+    assert main.detect_catalog_currency(
+        [{"rate": r} for r in (0.9, 1.2, 0.5, 2.0)]
+    ) == "USD", "median dollar bo'lsa USD bo'lishi kerak"
+    assert main.detect_catalog_currency([]) == "UZS", "bo'sh katalog xavfsiz bo'lishi kerak"
 
     # --- BEPUL xizmatlar (panelda rate = 0.00) ---
     assert main.calc_uzs_price(0, 1000) == 0, "rate=0 bepul bo'lishi kerak"
@@ -265,8 +286,8 @@ def check_pricing():
     assert main.is_free_rate("20.00") is False
     # haqiqiy xizmat narxi 0 ga tushib qolmasligi
     assert main.calc_uzs_price(20, 1000) > 0
-    print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 0.90$ -> {p_usd} so'm, "
-          f"rate=0 -> BEPUL")
+    print(f"[OK] narx: 13000 so'm -> {p_uzs} so'm, 20 so'm -> {p_cheap} so'm "
+          f"(shishmaydi), 0.90$ -> {p_usd} so'm, rate=0 -> BEPUL")
 
 
 def check_menu_buttons():

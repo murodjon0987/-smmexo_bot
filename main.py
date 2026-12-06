@@ -560,6 +560,10 @@ _PLATFORMS: list[str] = []
 _BY_PLATFORM_GROUP: dict[str, dict[str, list[dict]]] = {}
 # Katalog qurilgan vaqt — bepul xizmatlar keshi shunga bog'lanadi
 _CATALOG_TS: float = 0.0
+# BUTUN katalog valyutasi ("UZS"/"USD") — _build_catalog da bir marta aniqlanadi.
+# Narx hisoblashda ishlatiladi: bitta arzon xizmat butun panelni "dollar"
+# deb hisoblashiga yo'l qo'ymaydi.
+_CATALOG_CURRENCY: str = "UZS"
 
 
 def _detect_group(name: str) -> str:
@@ -828,9 +832,22 @@ async def auto_refresh_loop():
 
 def _build_catalog(services: list[dict]):
     """API'dan kelgan BARCHA xizmatlarni platforma va bo'limlar bo'yicha guruhlaydi."""
-    global _BY_CAT, _PLATFORMS, _BY_PLATFORM_GROUP, _CATALOG_TS
+    global _BY_CAT, _PLATFORMS, _BY_PLATFORM_GROUP, _CATALOG_TS, _CATALOG_CURRENCY
     # Eslatma: _GROUP_IDS ni TOZALAMAYMIZ — ID guruh nomidan olinadi,
     # shuning uchun yangilanishdan keyin eski tugmalar ham ishlaydi.
+    #
+    # Valyutani BUTUN katalog bo'yicha bir marta aniqlaymiz — har bir
+    # xizmat uchun alohida taxmin qilish narxni 12 800 barobar shishirib
+    # yuborardi (20 so'mlik Reels ko'rishlar -> 435 200 so'm).
+    _CATALOG_CURRENCY = detect_catalog_currency(services)
+    # Diagnostika: agar narxlar juda aralash bo'lsa (masalan, "dollar" va
+    # "so'm" aralashib ketgan panel), logga yozamiz — keyin /diag da ko'rinadi.
+    _small = sum(1 for s in services if 0 < _srv_rate(s) < 100)
+    if _small and len(services) >= 20 and _small / len(services) < 0.15:
+        logger.info(
+            f"Katalog valyutasi: {_CATALOG_CURRENCY} (median asosida). "
+            f"{_small} ta xizmat 100 dan arzon — ular ham so'mda hisoblanadi."
+        )
     groups: dict[str, list[dict]] = {}
     tree: dict[str, dict[str, list[dict]]] = {}
     for s in services:
@@ -990,12 +1007,15 @@ def clean_service_name(name: str) -> str:
 
 
 def detect_panel_currency(rate_per_1000: float) -> str:
-    """Panel `rate` qiymati qaysi valyutada ekanini aniqlaydi.
+    """BITTA rate qiymatidan valyutani taxmin qiladi.
 
-    1000 ta uchun USD narxi amalda 100 dan oshmaydi (ya'ni $0.10).
-    Aksincha, so'mdagi narx har doim 1000 dan katta bo'ladi (masalan 13 000).
-    Shu sabab PANEL_CURRENCY noto'g'ri qo'yilgan bo'lsa ham xavfsiz tomonga
-    og'ib ketamiz — aks holda 13 000 so'm yana 12 800 ga ko'payib ketadi.
+    ⚠️ Bu funksiya endi FAQAT /diag va nazorat uchun. Narx hisoblashda
+    ishlatilmaydi — buning o'rniga `detect_catalog_currency()` butun
+    katalog bo'yicha qaror qabul qiladi (quyida izohga qarang).
+
+    Muammo shu yerda edi: bitta xizmatning narxi 1 000 dan kichik bo'lsa
+    (masalan Reels ko'rishlar rate=20 so'm) u xato "USD" deb olinib,
+    12 800 ga ko'paytirilardi va 34 so'm o'rniga 435 200 so'm chiqardi.
     """
     rate = float(rate_per_1000 or 0)
     setting = (config.PANEL_CURRENCY or "AUTO").upper()
@@ -1008,25 +1028,56 @@ def detect_panel_currency(rate_per_1000: float) -> str:
     return "USD" if rate < 1000 else "UZS"
 
 
-def calc_uzs_price(rate_per_1000: float, quantity: int) -> int:
+def detect_catalog_currency(services: list[dict]) -> str:
+    """BUTUN katalog valyutasini aniqlaydi (bir panel = bir valyuta).
+
+    NEGA KERAK: avval har bir xizmat alohida taxmin qilinardi. Panelda
+    aksariyat narx so'mda (median 13 000) bo'lsa ham, bir nechta arzon
+    xizmat (20, 30, 50 so'm) "dollar" deb olinib 12 800 ga ko'payardi.
+    Foydalanuvchi 34 so'mlik xizmat uchun 435 200 so'm ko'rardi.
+
+    Qoida: narxlarning MEDIANASI 1 000 dan katta bo'lsa — panel so'mda.
+    Median tasodifiy arzon/qimmat xizmatlarga chidamli, shuning uchun
+    ishonchli. PANEL_CURRENCY qo'lda "USD"/"UZS" qilib belgilansa —
+    o'sha qiymat ustun (foydalanuvchi o'z panelini biladi).
+    """
+    setting = (config.PANEL_CURRENCY or "AUTO").upper()
+    if setting in ("USD", "UZS"):
+        return setting
+
+    rates = []
+    for s in services or []:
+        try:
+            r = float(s.get("rate", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if r > 0:
+            rates.append(r)
+    if not rates:
+        return "UZS"  # katalog bo'sh — xavfsiz tomon (ko'paytirmaymiz)
+    rates.sort()
+    mid = rates[len(rates) // 2]
+    return "UZS" if mid >= 1000 else "USD"
+
+
+def calc_uzs_price(rate_per_1000: float, quantity: int, currency: str | None = None) -> int:
     """Panel narxini so'mga aylantiradi va MARKUP_PERCENT ustama qo'shadi.
 
-    PANEL_CURRENCY:
-      - "USD"  -> rate dollar, USD_TO_UZS ga ko'paytiriladi
-      - "UZS"  -> rate allaqachon so'mda
-      - "AUTO" -> qiymatga qarab o'zi aniqlaydi (tavsiya etiladi)
+    `currency` berilmasa — `_CATALOG_CURRENCY` (butun katalog bo'yicha bir
+    marta aniqlangan) ishlatiladi. Bu eng muhim tuzatish: bitta xizmatning
+    arzon narxi butun panelni "dollar" deb hisoblashiga yo'l qo'ymaydi.
 
-    Har qanday holatda ham `detect_panel_currency` himoyasi ishlaydi:
-    agar USD deb belgilangan bo'lsa-yu rate 1000 dan katta bo'lsa,
-    u so'm deb qabul qilinadi (ikki marta ko'payib ketishining oldini oladi).
+    currency:
+      - "USD" -> rate dollar, USD_TO_UZS ga ko'paytiriladi
+      - "UZS" -> rate allaqachon so'mda
     """
     rate = float(rate_per_1000 or 0)
     # Panelda narx 0.00 bo'lsa — bu haqiqiy BEPUL sinov xizmati.
     # Panel bizdan pul yechmaydi, demak foydalanuvchidan ham yechmaymiz.
     if rate <= 0:
         return 0
-    currency = detect_panel_currency(rate)
-    if currency == "USD":
+    cur = (currency or _CATALOG_CURRENCY or "UZS").upper()
+    if cur == "USD":
         rate *= config.USD_TO_UZS
     uzs_cost = (rate / 1000.0) * quantity
     uzs_with_markup = uzs_cost * (1.0 + config.MARKUP_PERCENT / 100.0)
@@ -3166,9 +3217,19 @@ async def cmd_diag(message: types.Message, state: FSMContext):
             r = sample.get("rate", sample.get("price"))
             lines.append(f"<b>Namuna rate</b> <code>{r}</code>")
             try:
-                detected = detect_panel_currency(float(r or 0))
-                lines.append(f"<b>Aniqlangan valyuta</b> {detected}")
-                conv = calc_uzs_price(float(r or 0), 1000)
+                # Valyuta BUTUN katalog bo'yicha aniqlanadi (bitta xizmat
+                # namunasidan emas) — aks holda arzon xizmat butun panelni
+                # "dollar" deb ko'rsatib, narxni 12 800 ga shishirardi.
+                items = raw if isinstance(raw, list) else [
+                    v for v in raw.values() if isinstance(v, dict)
+                ] if isinstance(raw, dict) else []
+                norm = [
+                    {"rate": (it.get("rate", it.get("price", 0)) if isinstance(it, dict) else 0)}
+                    for it in items
+                ]
+                detected = detect_catalog_currency(norm) if norm else detect_panel_currency(float(r or 0))
+                lines.append(f"<b>Aniqlangan valyuta</b> {detected} <i>(butun katalog bo'yicha)</i>")
+                conv = calc_uzs_price(float(r or 0), 1000, currency=detected)
                 lines.append(f"<b>1000 ta narxi</b> {fmt_uzs(conv)} so'm")
             except (TypeError, ValueError):
                 lines.append("Namuna rate raqam emas — formatni tekshirish kerak")
