@@ -747,9 +747,34 @@ MENU_BUTTONS = (
     "Orqaga",
 )
 
+# OLDINGI (emoji'siz) menyu tugmalari.
+# MUHIM: foydalanuvchining chatida eski klaviatura hali turibdi — deploy'dan
+# keyin u tugmani bossa, bot javob berishi SHART. Aks holda tugma "olik"
+# ko'rinadi va foydalanuvchi bot ishlamayapti deb o'ylaydi.
+LEGACY_MENU_BUTTONS = {
+    "Buyurtma berish": "🛒 Buyurtma berish",
+    "Tekin nakrutka": "🎁 Tekin nakrutka",
+    "Virtual raqam": "📞 Virtual raqam",
+    "Balans to'ldirish": "💳 Balans to'ldirish",
+    "Buyurtmalarim": "📦 Buyurtmalarim",
+    "Do'st taklif qilish": "👥 Do'st taklif qilish",
+    "Profilim": "👤 Profilim",
+    "Qo'llanma": "📖 Qo'llanma",
+    "Admin": "☎️ Admin",
+}
+
+# State ichida ham eski tugmalar "yutilib" ketmasligi kerak
+ALL_MENU_TEXTS = tuple(MENU_BUTTONS) + tuple(LEGACY_MENU_BUTTONS)
+
+
+def _norm_menu_text(text: str) -> str:
+    """Eski tugma matnini yangisiga aylantiradi (emoji'siz -> emoji bilan)."""
+    t = (text or "").strip()
+    return LEGACY_MENU_BUTTONS.get(t, t)
+
 
 def is_menu_button(text: str) -> bool:
-    return (text or "").strip() in MENU_BUTTONS
+    return _norm_menu_text(text) in MENU_BUTTONS
 
 
 async def get_cached_services() -> list[dict]:
@@ -1175,10 +1200,17 @@ def _start_text(name: str, balance) -> str:
 @dp.message(Command("cancel"))
 async def cmd_back(message: types.Message, state: FSMContext):
     await state.clear()
-    await message.answer("Bosh menyu", reply_markup=main_kb())
+    # main_kb() qaytariladi — foydalanuvchi klaviaturasi yangilanadi
+    # (eski emoji'siz menyudan avtomatik yangisiga o'tadi).
+    await message.answer(
+        f"<b>🏠 {fancy('BOSH MENYU')}</b>\n{DIVIDER}",
+        reply_markup=main_kb(),
+        parse_mode="HTML",
+    )
 
 
 @dp.message(F.text == "👥 Do'st taklif qilish")
+@dp.message(F.text == "Do'st taklif qilish")  # eski klaviatura
 async def btn_referral(message: types.Message, state: FSMContext):
     await state.clear()
     uid = message.from_user.id
@@ -1201,6 +1233,7 @@ async def btn_referral(message: types.Message, state: FSMContext):
 
 
 @dp.message(F.text == "👤 Profilim")
+@dp.message(F.text == "Profilim")  # eski klaviatura
 async def btn_profile(message: types.Message, state: FSMContext):
     await state.clear()
     u = await db.get_or_create_user(
@@ -1224,6 +1257,7 @@ async def btn_profile(message: types.Message, state: FSMContext):
 # --- KARTA ORQALI BALANS TO'LDIRISH (CHEK BILAN) ---
 
 @dp.message(F.text == "💳 Balans to'ldirish")
+@dp.message(F.text == "Balans to'ldirish")  # eski klaviatura
 async def btn_topup(message: types.Message, state: FSMContext):
     await state.set_state(TopupStates.waiting_for_receipt)
     cards_text = (
@@ -1309,7 +1343,7 @@ async def step_topup_receipt(message: types.Message, state: FSMContext):
             logger.warning(f"Admin {admin_id} ga chek yuborishda xato: {e}")
 
 
-@dp.message(TopupStates.waiting_for_receipt, ~F.text.in_(MENU_BUTTONS))
+@dp.message(TopupStates.waiting_for_receipt, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_topup_wrong(message: types.Message, state: FSMContext):
     """Chek kutilyapti, lekin rasm emas — foydalanuvchini yo'naltirmiz."""
     await message.answer(
@@ -1339,7 +1373,7 @@ async def cb_admin_approve_custom(callback: types.CallbackQuery, state: FSMConte
     )
 
 
-@dp.message(AdminTopupStates.waiting_for_pay_amount, F.text, ~F.text.in_(MENU_BUTTONS))
+@dp.message(AdminTopupStates.waiting_for_pay_amount, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_admin_enter_amount(message: types.Message, state: FSMContext):
     if message.from_user.id not in config.ADMIN_IDS:
         return
@@ -1572,6 +1606,7 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
 
 
 @dp.message(F.text == "🎁 Tekin nakrutka")
+@dp.message(F.text == "Tekin nakrutka")  # eski klaviatura
 async def btn_free(message: types.Message, state: FSMContext):
     """Menyudagi TEKIN NAKRUTKA tugmasi — bepul xizmatlar."""
     await state.clear()
@@ -1607,6 +1642,7 @@ async def btn_free(message: types.Message, state: FSMContext):
 
 
 @dp.message(F.text == "🛒 Buyurtma berish")
+@dp.message(F.text == "Buyurtma berish")  # eski klaviatura
 async def btn_order(message: types.Message, state: FSMContext):
     await state.clear()
     if not await _check_sub(message.from_user.id):
@@ -1894,7 +1930,7 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
-@dp.message(OrderStates.waiting_for_quantity, F.text, ~F.text.in_(MENU_BUTTONS))
+@dp.message(OrderStates.waiting_for_quantity, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_quantity(message: types.Message, state: FSMContext):
     if not message.text.strip().isdigit():
         await message.answer("Faqat raqam kiriting.")
@@ -1929,7 +1965,7 @@ async def step_quantity(message: types.Message, state: FSMContext):
     )
 
 
-@dp.message(OrderStates.waiting_for_link, F.text, ~F.text.in_(MENU_BUTTONS))
+@dp.message(OrderStates.waiting_for_link, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_link(message: types.Message, state: FSMContext):
     link = message.text.strip()
     if not (link.startswith("http://") or link.startswith("https://") or link.startswith("@")):
@@ -2146,6 +2182,7 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
 
 
 @dp.message(F.text == "📦 Buyurtmalarim")
+@dp.message(F.text == "Buyurtmalarim")  # eski klaviatura
 async def btn_my_orders(message: types.Message, state: FSMContext):
     await state.clear()
     orders = await db.get_user_orders(message.from_user.id, limit=10)
@@ -2203,6 +2240,7 @@ async def cb_refill_order(callback: types.CallbackQuery):
 
 
 @dp.message(F.text == "📖 Qo'llanma")
+@dp.message(F.text == "Qo'llanma")  # eski klaviatura
 async def btn_guide(message: types.Message, state: FSMContext):
     await state.clear()
     guide_title = fancy("QO'LLANMA")
@@ -2233,6 +2271,7 @@ async def btn_guide(message: types.Message, state: FSMContext):
 
 
 @dp.message(F.text == "☎️ Admin")
+@dp.message(F.text == "Admin")  # eski klaviatura
 async def btn_admin_contact(message: types.Message, state: FSMContext):
     await state.clear()
     ikb = InlineKeyboardMarkup(
@@ -2499,6 +2538,7 @@ VNUM_MAINTENANCE_TEXT = (
 
 
 @dp.message(F.text == "📞 Virtual raqam")
+@dp.message(F.text == "Virtual raqam")  # eski klaviatura
 async def btn_virtual_numbers(message: types.Message, state: FSMContext):
     await state.clear()
     if config.VNUM_MAINTENANCE:

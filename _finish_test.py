@@ -280,6 +280,21 @@ def check_menu_buttons():
     assert not main.is_menu_button("15000")
     assert not main.is_menu_button("https://t.me/kanal")
 
+    # ESKI (emoji'siz) klaviatura: deploy'dan keyin foydalanuvchida qoladi.
+    # U bosganda bot javob berishi shart, aks holda tugma "olik" ko'rinadi.
+    import re as _re
+    import io as _io
+
+    assert len(main.LEGACY_MENU_BUTTONS) >= 9, main.LEGACY_MENU_BUTTONS
+    assert all(main.is_menu_button(k) for k in main.LEGACY_MENU_BUTTONS), "eski tugma menyu deb tanilmaydi"
+    for legacy, new in main.LEGACY_MENU_BUTTONS.items():
+        assert main._norm_menu_text(legacy) == new, (legacy, new)
+        assert new in main.MENU_BUTTONS, new
+
+    _src = _io.open(main.__file__, encoding="utf-8").read()
+    for legacy in main.LEGACY_MENU_BUTTONS:
+        assert f'@dp.message(F.text == "{legacy}")' in _src, f"eski tugma handleri yo'q: {legacy}"
+
     # state handlerlari menyu tugmalarini istisno qilishi shart
     import inspect
 
@@ -297,7 +312,9 @@ def check_menu_buttons():
         header = src[idx:line_end]
         if sh == "TopupStates.waiting_for_receipt" and "F.photo" in header:
             continue  # rasm handleri — menyu tugmasi emas
-        assert "MENU_BUTTONS" in header, f"{sh} menyu tugmalarini yutadi: {header.strip()}"
+        assert "MENU_BUTTONS" in header or "ALL_MENU_TEXTS" in header, (
+            f"{sh} menyu tugmalarini yutadi: {header.strip()}"
+        )
     print(f"[OK] menyu tugmalari: {len(main.MENU_BUTTONS)} ta, state handlerlari himoyalangan")
 
 
