@@ -17,6 +17,10 @@ _SQLITE_SCHEMA = """
         full_name TEXT,
         uzs_balance INTEGER DEFAULT 0,
         referred_by INTEGER DEFAULT NULL,
+        referred_at INTEGER DEFAULT NULL,
+        ref_bonus_paid INTEGER DEFAULT 0,
+        ref_bonus_at INTEGER DEFAULT NULL,
+        first_topup_at INTEGER DEFAULT NULL,
         created_at INTEGER
     );
     CREATE TABLE IF NOT EXISTS orders (
@@ -173,21 +177,49 @@ async def init_db():
                     created_at INTEGER
                 );
             """)
-            # MIGRATSIYA: eski bazada bu ustun bo'lmasligi mumkin.
+            # MIGRATSIYA: eski bazada bu ustunlar bo'lmasligi mumkin.
             # `CREATE TABLE IF NOT EXISTS` mavjud jadvalni o'zgartirmaydi,
-            # shuning uchun ustunni alohida qo'shamiz. Aks holda referal
-            # kodi `column "referred_by" does not exist` bilan yiqiladi.
+            # shuning uchun ustunlarni alohida qo'shamiz. Aks holda referal
+            # kodi `column "..." does not exist` bilan yiqiladi.
+            for _col_sql in (
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT DEFAULT NULL",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_at BIGINT DEFAULT NULL",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_bonus_paid INTEGER DEFAULT 0",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_bonus_at BIGINT DEFAULT NULL",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS first_topup_at BIGINT DEFAULT NULL",
+            ):
+                await conn.execute(_col_sql)
+            # ESKI BAZA: referred_by bor, lekin referred_at yo'q — bu
+            # foydalanuvchilar bonusni ESKI tizimda allaqachon olgan.
+            # Ularni "bonus berilgan" deb belgilaymiz, aks holda yangi
+            # tizim ularga QAYTA bonus berardi (ikki marta to'lov).
             await conn.execute(
-                "ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT DEFAULT NULL"
+                "UPDATE users SET ref_bonus_paid = 1 "
+                "WHERE referred_by IS NOT NULL AND ref_bonus_paid = 0 "
+                "AND referred_at IS NULL"
             )
         return
 
     async with aiosqlite.connect(DB_PATH) as db:
         await db.executescript(_SQLITE_SCHEMA)
-        try:
-            await db.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER DEFAULT NULL")
-        except Exception:
-            pass
+        for _col_sql in (
+            "ALTER TABLE users ADD COLUMN referred_by INTEGER DEFAULT NULL",
+            "ALTER TABLE users ADD COLUMN referred_at INTEGER DEFAULT NULL",
+            "ALTER TABLE users ADD COLUMN ref_bonus_paid INTEGER DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN ref_bonus_at INTEGER DEFAULT NULL",
+            "ALTER TABLE users ADD COLUMN first_topup_at INTEGER DEFAULT NULL",
+        ):
+            try:
+                await db.execute(_col_sql)
+            except Exception:
+                pass  # ustun allaqachon bor
+        # ESKI BAZA: referal bor, lekin referred_at yo'q — bonus eski
+        # tizimda allaqachon berilgan. Qayta bermaslik uchun belgilaymiz.
+        await db.execute(
+            "UPDATE users SET ref_bonus_paid = 1 "
+            "WHERE referred_by IS NOT NULL AND ref_bonus_paid = 0 "
+            "AND referred_at IS NULL"
+        )
         await db.commit()
 
 
@@ -403,7 +435,10 @@ async def approve_topup(topup_id: int, amount_uzs: int) -> dict | None:
 
     Faqat status 'pending' bo'lsa ishlaydi — bir chek ikki marta
     tasdiqlanmaydi (double-credit himoyasi). Muvaffaqiyatli bo'lsa
-    {"user_id": ...} qaytaradi, aks holda None.
+    {"user_id": ..., "first_topup": bool} qaytaradi, aks holda None.
+
+    `first_topup` — bu foydalanuvchining BIRINCHI tasdiqlangan to'lovi.
+    Referal bonusi faqat shu holatda beriladi.
     """
     if USE_PG:
         pool = await _get_pool()
@@ -419,11 +454,21 @@ async def approve_topup(topup_id: int, amount_uzs: int) -> dict | None:
                 )
                 if not row:
                     return None
+                uid = row["user_id"]
                 await conn.execute(
                     "UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2",
-                    amount_uzs, row["user_id"],
+                    amount_uzs, uid,
                 )
-        return {"user_id": row["user_id"]}
+                # Atomik: birinchi to'lovmi? (faqat bir marta True bo'ladi)
+                first = await conn.fetchrow(
+                    """
+                    UPDATE users SET first_topup_at = $1
+                    WHERE user_id = $2 AND first_topup_at IS NULL
+                    RETURNING user_id
+                    """,
+                    int(time.time()), uid,
+                )
+        return {"user_id": uid, "first_topup": bool(first)}
 
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("BEGIN IMMEDIATE")
@@ -440,15 +485,21 @@ async def approve_topup(topup_id: int, amount_uzs: int) -> dict | None:
             if not row:
                 await db.rollback()
                 return None
+            uid = row[0]
             await db.execute(
                 "UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?",
-                (amount_uzs, row[0]),
+                (amount_uzs, uid),
             )
+            cur2 = await db.execute(
+                "UPDATE users SET first_topup_at = ? WHERE user_id = ? AND first_topup_at IS NULL",
+                (int(time.time()), uid),
+            )
+            first = cur2.rowcount > 0
             await db.commit()
         except Exception:
             await db.rollback()
             raise
-    return {"user_id": row[0]}
+    return {"user_id": uid, "first_topup": first}
 
 
 async def update_order_status(jap_order_id: int, status: str) -> None:
@@ -758,62 +809,179 @@ async def get_admin_stats() -> dict:
 
 
 async def register_referral(user_id: int, referrer_id: int, bonus_uzs: int = 500) -> bool:
-    """Referalni qayd etadi va bonus beradi.
+    """Referalni faqat QAYD ETADI — bonus hali berilmaydi.
+
+    MUHIM (variant C): bonus faqat taklif qilingan odam HAQIQIY pul
+    to'lagandan keyin beriladi (`claim_referral_bonus`). Sabab: aks holda
+    soxta akkaunt ochib /start bosishning o'zi bilan 500 so'm ishlab
+    olish mumkin edi — bu botga to'g'ridan-to'g'ri zarar.
 
     Himoya: bir foydalanuvchi faqat bir marta referal bo'ladi, o'zini
-    taklif qila olmaydi, va kunlik bonus soni cheklangan (soxta akkaunt).
+    taklif qila olmaydi.
     """
     if user_id == referrer_id:
         return False
-    daily_limit = max(1, int(config.REFERRAL_DAILY_BONUS_LIMIT))
-    day_ago = int(time.time()) - 86400
+    now = int(time.time())
     if USE_PG:
         pool = await _get_pool()
         async with pool.acquire() as conn:
             async with conn.transaction():
-                earned = await conn.fetchval(
-                    "SELECT COUNT(*) FROM users WHERE referred_by = $1 AND created_at >= $2",
-                    referrer_id, day_ago,
+                # Atomik: faqat hali referali yo'q foydalanuvchiga yozamiz
+                row = await conn.fetchrow(
+                    """
+                    UPDATE users SET referred_by = $1, referred_at = $2
+                    WHERE user_id = $3 AND referred_by IS NULL
+                    RETURNING user_id
+                    """,
+                    referrer_id, now, user_id,
                 )
-                if (earned or 0) >= daily_limit:
+                if not row:
                     return False
-                row = await conn.fetchrow("SELECT referred_by FROM users WHERE user_id = $1", user_id)
-                if not row or row["referred_by"] is not None:
-                    return False
-                ref_exists = await conn.fetchval("SELECT 1 FROM users WHERE user_id = $1", referrer_id)
+                ref_exists = await conn.fetchval(
+                    "SELECT 1 FROM users WHERE user_id = $1", referrer_id
+                )
                 if not ref_exists:
                     return False
-                await conn.execute("UPDATE users SET referred_by = $1 WHERE user_id = $2", referrer_id, user_id)
-                await conn.execute("UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2", bonus_uzs, referrer_id)
         return True
 
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("BEGIN IMMEDIATE")
         try:
-            async with db.execute(
-                "SELECT COUNT(*) FROM users WHERE referred_by = ? AND created_at >= ?",
-                (referrer_id, day_ago),
-            ) as cur:
-                earned = (await cur.fetchone())[0]
-            if earned >= daily_limit:
+            cur = await db.execute(
+                "UPDATE users SET referred_by = ?, referred_at = ? "
+                "WHERE user_id = ? AND referred_by IS NULL",
+                (referrer_id, now, user_id),
+            )
+            if cur.rowcount <= 0:
                 await db.rollback()
                 return False
-            async with db.execute("SELECT referred_by FROM users WHERE user_id = ?", (user_id,)) as cur:
-                row = await cur.fetchone()
-            if not row or row[0] is not None:
-                await db.rollback()
-                return False
-            async with db.execute("SELECT 1 FROM users WHERE user_id = ?", (referrer_id,)) as cur:
-                if not await cur.fetchone():
+            async with db.execute("SELECT 1 FROM users WHERE user_id = ?", (referrer_id,)) as c:
+                if not await c.fetchone():
                     await db.rollback()
                     return False
-            await db.execute("UPDATE users SET referred_by = ? WHERE user_id = ?", (referrer_id, user_id))
-            await db.execute("UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?", (bonus_uzs, referrer_id))
             await db.commit()
         except Exception:
             await db.rollback()
             raise
         return True
+
+
+async def claim_referral_bonus(
+    payer_id: int, bonus_uzs: int = 500, require_paid: bool = True
+) -> int | None:
+    """Taklif qiluvchiga bonus beradi — bir marta.
+
+    `payer_id` — referal bo'lgan foydalanuvchi. Uning referrer'i bo'lsa,
+    o'sha referrer'ga bonus qo'shiladi. Idempotent: `ref_bonus_paid = 1`
+    bo'lsa qayta berilmaydi.
+
+    `require_paid=True` (standart): bonus FAQAT foydalanuvchi haqiqiy
+    to'lov qilgandan keyin beriladi (`first_topup_at`). Bu soxta akkaunt
+    bilan pul ishlashning oldini oladi.
+    `require_paid=False`: eski rejim (REFERRAL_REQUIRE_TOPUP=0).
+
+    Kunlik limit `ref_bonus_at` (bonus HAQIQIY berilgan vaqt) bo'yicha
+    hisoblanadi — eski akkaunt bilan chetlab o'tib bo'lmaydi.
+
+    Qaytaradi: bonus berilgan referrer_id, aks holda None.
+    """
+    if bonus_uzs <= 0:
+        return None
+    daily_limit = max(1, int(config.REFERRAL_DAILY_BONUS_LIMIT))
+    day_ago = int(time.time()) - 86400
+    # To'lov sharti SQL bo'lagi (rejimga qarab)
+    _paid_pg = "AND first_topup_at IS NOT NULL" if require_paid else ""
+    _paid_sq = "AND first_topup_at IS NOT NULL" if require_paid else ""
+
+    if USE_PG:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                # Atomik ravishda "bonus berilmagan" deb belgilaymiz.
+                # SHARTLAR:
+                #  - (ixtiyoriy) haqiqiy to'lov qilgan (first_topup_at)
+                #  - referred_at bor — eski bazadagi (yangilanishdan OLDIN
+                #    referal bo'lgan) foydalanuvchilar bonusni allaqachon
+                #    olgan, ularga qayta berilmaydi.
+                row = await conn.fetchrow(
+                    f"""
+                    UPDATE users SET ref_bonus_paid = 1, ref_bonus_at = $1
+                    WHERE user_id = $2 AND ref_bonus_paid = 0
+                      AND referred_by IS NOT NULL
+                      AND referred_at IS NOT NULL
+                      {_paid_pg}
+                    RETURNING referred_by
+                    """,
+                    int(time.time()), payer_id,
+                )
+                if not row:
+                    return None
+                referrer_id = row["referred_by"]
+                # Kunlik limit: REFERRER'ga BUGUN berilgan bonuslar soni.
+                # `ref_bonus_at` har bir bonus olgan (to'lagan) foydalanuvchi
+                # qatorida turadi. `user_id <> payer` — joriy to'lovchi
+                # o'zini sanab yubormasligi uchun (off-by-one himoyasi).
+                earned = await conn.fetchval(
+                    "SELECT COUNT(*) FROM users WHERE referred_by = $1 "
+                    "AND ref_bonus_at >= $2 AND user_id <> $3",
+                    referrer_id, day_ago, payer_id,
+                )
+                if (earned or 0) >= daily_limit:
+                    # Limit tugagan — keyinroq olishi uchun belgini qaytaramiz
+                    await conn.execute(
+                        "UPDATE users SET ref_bonus_paid = 0, ref_bonus_at = NULL "
+                        "WHERE user_id = $1", payer_id
+                    )
+                    return None
+                await conn.execute(
+                    "UPDATE users SET uzs_balance = uzs_balance + $1 WHERE user_id = $2",
+                    bonus_uzs, referrer_id,
+                )
+        return int(referrer_id)
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        try:
+            cur = await db.execute(
+                f"UPDATE users SET ref_bonus_paid = 1, ref_bonus_at = ? "
+                f"WHERE user_id = ? AND ref_bonus_paid = 0 "
+                f"AND referred_by IS NOT NULL AND referred_at IS NOT NULL "
+                f"{_paid_sq}",
+                (int(time.time()), payer_id),
+            )
+            if cur.rowcount <= 0:
+                await db.rollback()
+                return None
+            async with db.execute(
+                "SELECT referred_by FROM users WHERE user_id = ?", (payer_id,)
+            ) as c:
+                r = await c.fetchone()
+            if not r or r[0] is None:
+                await db.rollback()
+                return None
+            referrer_id = int(r[0])
+            async with db.execute(
+                "SELECT COUNT(*) FROM users WHERE referred_by = ? AND ref_bonus_at >= ? "
+                "AND user_id <> ?",
+                (referrer_id, day_ago, payer_id),
+            ) as c:
+                earned = (await c.fetchone())[0]
+            if earned >= daily_limit:
+                await db.execute(
+                    "UPDATE users SET ref_bonus_paid = 0, ref_bonus_at = NULL "
+                    "WHERE user_id = ?", (payer_id,)
+                )
+                await db.commit()
+                return None
+            await db.execute(
+                "UPDATE users SET uzs_balance = uzs_balance + ? WHERE user_id = ?",
+                (bonus_uzs, referrer_id),
+            )
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+        return referrer_id
 
 
 async def get_referral_count(user_id: int) -> int:

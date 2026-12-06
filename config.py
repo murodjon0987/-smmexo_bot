@@ -51,6 +51,12 @@ PORT = int(os.getenv("PORT", "10000"))
 # Cheklovsiz bo'lsa, soxta akkauntlar orqali cheksiz pul ishlash mumkin.
 REFERRAL_BONUS_UZS = int(os.getenv("REFERRAL_BONUS_UZS", "500"))
 REFERRAL_DAILY_BONUS_LIMIT = int(os.getenv("REFERRAL_DAILY_BONUS_LIMIT", "20"))
+# "1" (standart) bo'lsa bonus faqat taklif qilingan odam HAQIQIY pul
+# to'lagandan keyin beriladi. Bu soxta akkaunt bilan pul ishlashni
+# butunlay yo'q qiladi. "0" qilinsa — eski xulq (faqat /start uchun bonus).
+REFERRAL_REQUIRE_TOPUP = os.getenv("REFERRAL_REQUIRE_TOPUP", "1").strip().lower() in (
+    "1", "true", "yes", "on"
+)
 
 # Buyurtmani tasdiqlashda narx qayta tekshiriladi. Kesh shu soniyadan
 # eski bo'lsa — panelga yangi so'rov yuboriladi (eskirgan narxdan sotmaslik uchun).

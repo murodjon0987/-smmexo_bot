@@ -1299,17 +1299,36 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
         ref_str = command.args.replace("ref_", "", 1).strip()
         if ref_str.isdigit():
             ref_id = int(ref_str)
-            if await db.register_referral(
-                message.from_user.id, ref_id, bonus_uzs=config.REFERRAL_BONUS_UZS
-            ):
+            if await db.register_referral(message.from_user.id, ref_id):
+                # Bonus odatda to'lovdan keyin beriladi. Eski rejim
+                # (REFERRAL_REQUIRE_TOPUP=0) uchun darhol beramiz.
+                if not config.REFERRAL_REQUIRE_TOPUP:
+                    try:
+                        await db.claim_referral_bonus(
+                            message.from_user.id,
+                            bonus_uzs=config.REFERRAL_BONUS_UZS,
+                            require_paid=False,
+                        )
+                    except Exception as e:
+                        logger.warning(f"referal bonus xato: {e}")
                 try:
-                    await bot.send_message(
-                        ref_id,
-                        "<b>Yangi referal</b>\n\n"
-                        "Do'stingiz botga qo'shildi va sizga\n"
-                        f"<b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus berildi.",
-                        parse_mode="HTML",
-                    )
+                    if config.REFERRAL_REQUIRE_TOPUP:
+                        _txt = (
+                            "<b>🤝 Yangi do'st qo'shildi</b>\n"
+                            "━━━━━━━━━━━━━━━━━━\n\n"
+                            "Do'stingiz havolangiz orqali botga kirdi.\n\n"
+                            f"<b>💰 {fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus "
+                            "<b>birinchi marta balans to'ldirilganda</b> "
+                            "balansingizga tushadi."
+                        )
+                    else:
+                        _txt = (
+                            "<b>🤝 Yangi do'st qo'shildi</b>\n"
+                            "━━━━━━━━━━━━━━━━━━\n\n"
+                            f"Hisobingizga <b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> "
+                            "bonus qo'shildi."
+                        )
+                    await bot.send_message(ref_id, _txt, parse_mode="HTML")
                 except Exception:
                     pass
     if not await _check_sub(message.from_user.id):
@@ -1363,11 +1382,23 @@ async def btn_referral(message: types.Message, state: FSMContext):
     cnt = await db.get_referral_count(uid)
     ref_link = f"https://t.me/{config.BOT_USERNAME}?start=ref_{uid}"
     title = fancy("DO'ST TAKLIF QILING")
+    if config.REFERRAL_REQUIRE_TOPUP:
+        rules = (
+            f"Har bir do'stingiz uchun <b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b>\n"
+            "<i>Shart:</i> do'stingiz botga kirib,\n"
+            "<b>birinchi marta balans to'ldirsa</b> — bonus darhol\n"
+            "balansingizga tushadi.\n\n"
+            f"<i>Kunlik chegara: {config.REFERRAL_DAILY_BONUS_LIMIT} ta</i>"
+        )
+    else:
+        rules = (
+            "Har bir taklif qilgan do'stingiz uchun\n"
+            f"balansingizga <b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus tushadi."
+        )
     await message.answer(
         f"<b>🤝 {title}</b>\n"
         f"{DIVIDER}\n\n"
-        "Har bir taklif qilgan do'stingiz uchun\n"
-        f"balansingizga <b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> bonus tushadi.\n\n"
+        f"{rules}\n\n"
         "<b>🔗 Sizning havolangiz</b>\n"
         f"<code>{ref_link}</code>\n\n"
         f"👥 Taklif qilganlar: <b>{cnt} kishi</b>\n\n"
@@ -1540,6 +1571,32 @@ async def step_admin_enter_amount(message: types.Message, state: FSMContext):
         return
     user_id = approved["user_id"]
     credited = amount_uzs
+
+    # Referal bonusi: FAQAT birinchi haqiqiy to'lovda, bir marta.
+    # Soxta akkaunt bilan esa pul ishlab bo'lmaydi — pul to'lash shart.
+    if config.REFERRAL_REQUIRE_TOPUP and approved.get("first_topup"):
+        try:
+            referrer = await db.claim_referral_bonus(
+                user_id, bonus_uzs=config.REFERRAL_BONUS_UZS
+            )
+            if referrer:
+                try:
+                    await bot.send_message(
+                        referrer,
+                        "<b>💰 Referal bonusi</b>\n"
+                        "━━━━━━━━━━━━━━━━━━\n\n"
+                        "Taklif qilgan do'stingiz birinchi marta\n"
+                        "balans to'ldirdi.\n\n"
+                        f"Hisobingizga <b>+{fmt_uzs(config.REFERRAL_BONUS_UZS)} so'm</b> "
+                        "qo'shildi.",
+                        reply_markup=main_kb(),
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    pass
+        except Exception as e:
+            logger.warning(f"referal bonus xato: {e}")
+
     await message.answer(
         f"Chek #{pay_id} tasdiqlandi.\n"
         f"Foydalanuvchi <code>{user_id}</code> balansiga\n"

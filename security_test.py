@@ -98,6 +98,7 @@ async def run():
     )
 
     # ============ 5) REFERRAL SUIISTE'MOLI ============
+    # MUHIM: bonus faqat HAQIQIY to'lovdan keyin beriladi (variant C).
     boss = 900010
     await db.get_or_create_user(boss, "boss", "Boss")
     boss_before = await db.get_balance(boss)
@@ -105,17 +106,34 @@ async def run():
     for i in range(10):
         sid = 910000 + i
         await db.get_or_create_user(sid, f"fake{i}", f"Fake {i}")
-        if await db.register_referral(sid, boss, 500):
+        if await db.register_referral(sid, boss):
             created += 1
     boss_after = await db.get_balance(boss)
-    check("referal: kunlik limit ishlaydi (3 ta)", created == 3, created)
-    check("referal: bonus 3*500", boss_after - boss_before == 1500, boss_after - boss_before)
+    check("referal: 10 ta referal qayd etildi", created == 10, created)
+    # ENG MUHIM: soxta akkauntlar (to'lovsiz) pul BERMAYDI
+    check("referal: to'lovsiz soxta akkaunt BONUS BERMAYDI",
+          boss_after == boss_before == 0, boss_after - boss_before)
+
+    # haqiqiy to'lov qilmagan userga bonus berilmaydi
+    check("referal: to'lov qilmagan userga bonus yo'q",
+          await db.claim_referral_bonus(910000, 500) is None)
+
+    # haqiqiy to'lovdan keyin bonus beriladi, bir marta
+    tid = await db.create_topup(910000, 20000)
+    res = await db.approve_topup(tid, 20000)
+    check("referal: birinchi to'lov aniqlandi", res and res.get("first_topup") is True, res)
+    check("referal: to'lovdan keyin bonus berildi",
+          await db.claim_referral_bonus(910000, 500) == boss)
+    check("referal: bonus 500", await db.get_balance(boss) == 500, await db.get_balance(boss))
+    check("referal: ikkinchi marta bonus berilmaydi",
+          await db.claim_referral_bonus(910000, 500) is None)
+    check("referal: balans o'zgarmadi", await db.get_balance(boss) == 500)
 
     # o'zini taklif qilish
-    check("referal: o'zini taklif qilish BLOK", not await db.register_referral(boss, boss, 500))
+    check("referal: o'zini taklif qilish BLOK", not await db.register_referral(boss, boss))
 
     # bir marta referal bo'lgan odam qayta referal bo'lmaydi
-    again = await db.register_referral(910000, 900011, 500)
+    again = await db.register_referral(910000, 900011)
     check("referal: takroriy referal BLOK", again is False)
 
     # ============ 6) VIRTUAL RAQAM NARXI: TANLANGAN DAVLAT ============

@@ -103,6 +103,7 @@ Bo'lim vaqtincha yopiq: `VNUM_MAINTENANCE=1`. Ochish uchun Render'da bo'sh qoldi
 | Egalik tekshiruvi | Refill/bekor qilish — faqat o'z buyurtmangiz uchun |
 | Manfiy summa bloki | `add_balance`/`deduct_balance` manfiy qiymatni rad etadi |
 | Referal limit | `REFERRAL_DAILY_BONUS_LIMIT` — soxta akkauntlar bilan pul ishlash bloklanadi |
+| Referal bonusi to'lovdan keyin | `REFERRAL_REQUIRE_TOPUP=1` — bonus faqat taklif qilingan odam **birinchi marta pul to'laganda** beriladi; `/start` bosishning o'zi pul bermaydi |
 | Narx qayta tekshirish | Tasdiqlashda `CONFIRM_REFRESH_SECONDS`dan eski kesh yangilanadi |
 | Chek cooldown | `TOPUP_COOLDOWN_SECONDS` — adminni chek spamidan himoya |
 | Atomik topup | Bir chek ikki marta tasdiqlanmaydi |
