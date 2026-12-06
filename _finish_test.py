@@ -356,6 +356,7 @@ def check_virtual_numbers():
           f"ta'mirlash={config.VNUM_MAINTENANCE}")
 
     check_premium_emoji()
+    check_style_fallback()
     check_error_handler()
 
 
@@ -420,6 +421,58 @@ def check_premium_emoji():
 
     asyncio.run(run())
     print(f"[OK] premium emoji: {len(main._PREMIUM_EMOJI)} ta, fallback ishlaydi")
+
+
+def check_style_fallback() -> None:
+    """Telegram `style` maydonini rad etsa — tugmalar uslubsiz yuborilishi kerak.
+
+    Aks holda foydalanuvchi inline tugmalarni umuman ko'rmaydi.
+    """
+    import main
+
+    calls = []
+    real = main.AiohttpSession.make_request
+
+    async def fake(self, bot, method, timeout=None):
+        raw = getattr(method, "reply_markup", None)
+        payload = raw.model_dump_json(exclude_none=True) if raw is not None else ""
+        calls.append(payload)
+        if '"style"' in payload:
+            import aiogram.exceptions as ex
+
+            raise ex.TelegramBadRequest(
+                method=None, message='Bad Request: unknown field "style" in InlineKeyboardButton'
+            )
+        return "SENT"
+
+    async def run():
+        prev = main._PREMIUM_EMOJI_OK
+        try:
+            main._PREMIUM_EMOJI_OK = False  # premium qatlami aralashmasin
+            main.AiohttpSession.make_request = fake
+            sess = main.PremiumEmojiSession()
+            kb = main.InlineKeyboardMarkup(
+                inline_keyboard=[[main._btn("Tasdiqlash", "adm:1")]]
+            )
+
+            class M:
+                text = "<b>X</b>"
+                caption = None
+                parse_mode = "HTML"
+                reply_markup = kb
+
+            res = await sess.make_request(None, M())
+            assert res == "SENT", res
+            assert len(calls) == 2, calls
+            assert '"style"' in calls[0], calls[0][:120]
+            assert '"style"' not in calls[1], calls[1][:120]
+            assert "Tasdiqlash" in calls[1] and "adm:1" in calls[1], calls[1]
+        finally:
+            main.AiohttpSession.make_request = real
+            main._PREMIUM_EMOJI_OK = prev
+
+    asyncio.run(run())
+    print("[OK] tugma rangi fallback: style rad etilsa rangsiz yuboriladi")
 
 
 def check_error_handler() -> None:

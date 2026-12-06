@@ -196,9 +196,33 @@ class PremiumEmojiSession(AiohttpSession):
     Agar Telegram custom emoji'ga ruxsat bermasa (bot Fragment username'isiz
     va egasida Premium yo'q bo'lsa) — teg olib tashlanib, oddiy emoji bilan
     qayta yuboriladi. Foydalanuvchi hech qachon xato ko'rmaydi.
+
+    Qo'shimcha himoya: tugma `style` maydoni eski API'da bo'lmasa, Telegram
+    "unknown field" xatosi beradi — bu holda klaviatura uslubsiz qayta
+    yuboriladi (tugmalar baribir ishlaydi, faqat rangsiz).
     """
 
     async def make_request(self, bot, method, timeout=None):
+        try:
+            return await self._request_with_premium(bot, method, timeout)
+        except TelegramBadRequest as e:
+            if "style" not in str(e).lower():
+                raise
+            # Tugma rangi qo'llab-quvvatlanmasa — uslubsiz qayta yuboramiz.
+            # Tugmalar baribir ishlaydi, faqat rangsiz ko'rinadi.
+            markup = getattr(method, "reply_markup", None)
+            if markup is None or not hasattr(markup, "inline_keyboard"):
+                raise
+            logger.warning(f"tugma rangi qo'llab-quvvatlanmaydi, uslubsiz yuboriladi: {e}")
+            for row in markup.inline_keyboard:
+                for b in row:
+                    try:
+                        b.style = None
+                    except Exception:
+                        pass
+            return await super().make_request(bot, method, timeout)
+
+    async def _request_with_premium(self, bot, method, timeout=None):
         global _PREMIUM_EMOJI_OK
         fields = _method_text_fields(method) if _PREMIUM_EMOJI_OK else []
         if not fields:
@@ -3291,6 +3315,24 @@ async def start_web_server():
 async def main():
     if bot is None:
         raise ValueError("BOT_TOKEN topilmadi! .env faylini tekshiring.")
+    # --- Ishga tushishdagi muhim tekshiruvlar ---
+    # Jimgina ishlamay qolishning oldini olamiz: muammo bo'lsa logga aniq yozamiz.
+    if not config.ADMIN_IDS:
+        logger.error(
+            "ADMIN_IDS bo'sh! Hech kim to'lov chekini tasdiqlay olmaydi — "
+            "foydalanuvchilar balans to'ldira olmaydi. Render'da ADMIN_IDS kiriting."
+        )
+    if not config.JAP_API_KEY or not config.JAP_API_URL:
+        logger.error(
+            "JAP_API_URL yoki JAP_API_KEY yo'q! Katalog yuklanmaydi. "
+            "Render Environment'ga qo'shing."
+        )
+    if not config.DATABASE_URL:
+        logger.warning(
+            "DATABASE_URL bo'sh — SQLite ishlatiladi. Render'da doimiy disk bo'lmasa "
+            "har deploy'da foydalanuvchilar, balanslar va buyurtmalar YO'QOLADI. "
+            "Postgres ulash tavsiya etiladi."
+        )
     await start_web_server()
     await db.init_db()
     global _STYLE_OK
