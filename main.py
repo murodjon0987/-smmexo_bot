@@ -27,11 +27,23 @@ import fivesim_api
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    handlers=[
-        logging.StreamHandler(),
-        logging.FileHandler(os.path.join(os.path.dirname(__file__), "bot.log"), encoding="utf-8"),
-    ],
+    handlers=[logging.StreamHandler()],
 )
+# Log fayli IXTIYORIY: Render ba'zi rejimlarda fayl tizimini faqat o'qish
+# uchun beradi. Faylni ochib bo'lmasa bot BUTUNLAY ishga tushmay qolmasligi
+# kerak — shuning uchun faqat stderr'ga (Render logiga) yozamiz.
+try:
+    _file_handler = logging.FileHandler(
+        os.path.join(os.path.dirname(__file__), "bot.log"), encoding="utf-8"
+    )
+    _file_handler.setFormatter(
+        logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    )
+    logging.getLogger().addHandler(_file_handler)
+except Exception as _e:  # read-only FS, ruxsat yo'q va h.k.
+    logging.getLogger(__name__).warning(
+        f"bot.log faylini ochib bo'lmadi ({_e}); faqat konsolga yozamiz"
+    )
 logger = logging.getLogger(__name__)
 
 
@@ -3532,7 +3544,10 @@ async def start_web_server():
 
 async def main():
     if bot is None:
-        raise ValueError("BOT_TOKEN topilmadi! .env faylini tekshiring.")
+        raise ValueError(
+            "BOT_TOKEN topilmadi! Render → Environment → BOT_TOKEN ni kiriting."
+        )
+
     # --- Ishga tushishdagi muhim tekshiruvlar ---
     # Jimgina ishlamay qolishning oldini olamiz: muammo bo'lsa logga aniq yozamiz.
     if not config.ADMIN_IDS:
@@ -3559,6 +3574,30 @@ async def main():
         logger.info(f"Bot API: @{me.username}")
     except Exception as e:
         logger.warning(f"get_me xato: {e}")
+
+    # Postgres ishlamay SQLite'ga tushib qolgan bo'lsa — admin darhol bilsin.
+    # Aks holda bot ishlayotgandek tuyuladi, lekin ma'lumot saqlanmaydi.
+    if config.DATABASE_URL and not db.USE_PG:
+        logger.critical(
+            "DIQQAT: Postgres ishlamadi, bot SQLite'da (VAQTINCHALIK) ishlayapti. "
+            "Ma'lumotlar deploy/restart'da yo'qoladi!"
+        )
+        for _admin in list(config.ADMIN_IDS)[:3]:
+            try:
+                await bot.send_message(
+                    int(_admin),
+                    "<b>⚠️ DIQQAT: BAZA ULANMADI</b>\n"
+                    "━━━━━━━━━━━━━━━━━━\n\n"
+                    "Postgres javob bermadi — bot <b>vaqtinchalik SQLite</b>da "
+                    "ishlayapti.\n\n"
+                    "<b>Natija:</b> yangi balanslar va buyurtmalar "
+                    "<b>saqlanmaydi</b> (restart'da yo'qoladi).\n\n"
+                    "<b>Nima qilish kerak:</b> Render → Databases holatini "
+                    "tekshiring, keyin <b>Manual Deploy</b> qiling.",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                pass
     # Bot qayta ishga tushganda tugallanmagan buyurtmalarni kuzatishni tiklaymiz
     try:
         pending = await db.get_pending_orders()

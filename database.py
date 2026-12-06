@@ -1,14 +1,75 @@
 import os
 import time
 import asyncio
+import logging
 import aiosqlite
 import config
 
 DB_PATH = os.getenv("DB_PATH") or os.path.join(os.path.dirname(__file__), "bot.db")
 USE_PG = bool(config.DATABASE_URL)
 
+# SQLite sxemasi — `init_db()` (normal) va Postgres ishlamaganda zaxira
+# sifatida ishlatiladi. Ikki joyda takrorlanmasin.
+_SQLITE_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS users (
+        user_id INTEGER PRIMARY KEY,
+        username TEXT,
+        full_name TEXT,
+        uzs_balance INTEGER DEFAULT 0,
+        referred_by INTEGER DEFAULT NULL,
+        created_at INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        jap_order_id INTEGER,
+        service_id INTEGER,
+        service_name TEXT,
+        link TEXT,
+        quantity INTEGER,
+        uzs_paid INTEGER,
+        status TEXT DEFAULT 'pending',
+        created_at INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS topups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        amount_uzs INTEGER,
+        status TEXT DEFAULT 'pending',
+        created_at INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS vnum_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        provider_order_id INTEGER,
+        network TEXT,
+        network_name TEXT,
+        country TEXT,
+        phone TEXT,
+        price_uzs INTEGER,
+        status TEXT DEFAULT 'waiting',
+        sms_code TEXT,
+        created_at INTEGER
+    );
+"""
+
 _pg_pool = None
 _pg_lock: "asyncio.Lock | None" = None
+
+
+def _fallback_to_sqlite(reason: str) -> None:
+    """Postgres ishlamasa SQLite'ga o'tadi — bot butunlay o'lmasligi uchun.
+
+    MUHIM: bu holatda ma'lumotlar vaqtinchalik (Render'da disk doimiy emas).
+    Shuning uchun CRITICAL log yozamiz; admin buni darhol ko'rishi kerak.
+    """
+    global USE_PG, _pg_pool
+    USE_PG = False
+    _pg_pool = None
+    logging.getLogger(__name__).critical(
+        "POSTGRES ISHLAMADI (%s). Vaqtinchalik SQLite'ga o'tildi — "
+        "ma'lumotlar SAQLANMAYDI! Render'da DATABASE_URL ni tekshiring.", reason
+    )
 
 
 async def _get_pool():
@@ -18,6 +79,9 @@ async def _get_pool():
     web server), lock bo'lmasa HAR BIRI alohida pool yaratadi. Natijada
     Postgres ulanish limiti tugaydi va bot butunlay DB'ga murojaat qila
     olmaydi. Shuning uchun yaratishni lock bilan himoyalaymiz.
+
+    Qayta urinish: Render'da Postgres bir necha soniya kechikib ishga
+    tushishi mumkin — darhol o'lmaslik uchun 5 marta urinamiz.
     """
     global _pg_pool, _pg_lock
     if _pg_pool is not None:
@@ -28,15 +92,44 @@ async def _get_pool():
         if _pg_pool is None:
             import asyncpg
 
-            _pg_pool = await asyncpg.create_pool(
-                config.DATABASE_URL, min_size=1, max_size=5
-            )
+            last_err = None
+            for attempt in range(1, 6):
+                try:
+                    _pg_pool = await asyncio.wait_for(
+                        asyncpg.create_pool(
+                            config.DATABASE_URL, min_size=1, max_size=5
+                        ),
+                        timeout=10,
+                    )
+                    last_err = None
+                    break
+                except Exception as e:  # tarmoq, auth, DNS, timeout...
+                    last_err = e
+                    logging.getLogger(__name__).warning(
+                        f"Postgres ulanish urinishi {attempt}/5 xato: {e}"
+                    )
+                    if attempt < 5:
+                        await asyncio.sleep(min(2 ** attempt, 8))
+            if last_err is not None:
+                raise last_err
     return _pg_pool
 
 
 async def init_db():
     if USE_PG:
-        pool = await _get_pool()
+        try:
+            pool = await _get_pool()
+        except Exception as e:
+            # Postgres umuman ishlamadi — bot o'lmasligi uchun SQLite'ga o'tamiz.
+            _fallback_to_sqlite(str(e))
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.executescript(_SQLITE_SCHEMA)
+                try:
+                    await db.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER DEFAULT NULL")
+                except Exception:
+                    pass
+                await db.commit()
+            return
         async with pool.acquire() as conn:
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS users (
@@ -90,48 +183,7 @@ async def init_db():
         return
 
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.executescript("""
-            CREATE TABLE IF NOT EXISTS users (
-                user_id INTEGER PRIMARY KEY,
-                username TEXT,
-                full_name TEXT,
-                uzs_balance INTEGER DEFAULT 0,
-                referred_by INTEGER DEFAULT NULL,
-                created_at INTEGER
-            );
-            CREATE TABLE IF NOT EXISTS orders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                jap_order_id INTEGER,
-                service_id INTEGER,
-                service_name TEXT,
-                link TEXT,
-                quantity INTEGER,
-                uzs_paid INTEGER,
-                status TEXT DEFAULT 'pending',
-                created_at INTEGER
-            );
-            CREATE TABLE IF NOT EXISTS topups (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                amount_uzs INTEGER,
-                status TEXT DEFAULT 'pending',
-                created_at INTEGER
-            );
-            CREATE TABLE IF NOT EXISTS vnum_orders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                provider_order_id INTEGER,
-                network TEXT,
-                network_name TEXT,
-                country TEXT,
-                phone TEXT,
-                price_uzs INTEGER,
-                status TEXT DEFAULT 'waiting',
-                sms_code TEXT,
-                created_at INTEGER
-            );
-        """)
+        await db.executescript(_SQLITE_SCHEMA)
         try:
             await db.execute("ALTER TABLE users ADD COLUMN referred_by INTEGER DEFAULT NULL")
         except Exception:
