@@ -1353,21 +1353,28 @@ BUTTON_STYLE = "primary"
 DIVIDER = "━━━━━━━━━━━━━━━"
 DIVIDER_SM = "▸▸▸▸▸▸▸▸▸▸▸▸"
 
-# Panelning RASMIY ogohlantirishi (Instagram xizmatlari uchun).
-# Bu bizning taxminimiz emas — panel aynan shu talabni qo'yadi: obuna
-# sotib olishdan oldin akkauntdagi "Bayroq" (Funksiyalar / Badge) sozlamasi
-# o'chirilgan bo'lishi shart, aks holda panel buyurtmani bekor qiladi.
-# Mijoz buni oldindan bilmasa — puli yechiladi, keyin buyurtma bekor
-# bo'ladi va "nega ishlamadi?" degan shikoyat keladi.
+# Instagram xizmatlari uchun ogohlantirish.
+# MUHIM: avval bu yerda "«Bayroq» (Funksiyalar) bo'limi" deb yozilgan edi —
+# Instagram'da bunday bo'lim YO'Q. Mijoz uni qidirib topa olmay, adminga
+# yozardi. Endi Instagram'da HAQIQATAN mavjud ikki yo'l ko'rsatiladi:
+#   1) Account Status — akkauntda cheklov (restriction) bor-yo'qligini
+#      tekshirish. Cheklov bo'lsa yangi obunachilar darhol tushib ketadi.
+#   2) Profile display -> Display category label — profilda ko'rinadigan
+#      "kategoriya yorlig'i". Professional akkauntda u ko'rinib tursa,
+#      akkaunt "tijorat" sifatida ajralib qoladi.
 INSTAGRAM_NOTICE = (
     "<b>⚠️ MUHIM OGOHLANTIRISH</b>\n"
-    "Instagram xizmatlari uchun:\n\n"
-    "Buyurtma berishdan <b>OLDIN</b> akkauntingizdagi\n"
-    "<b>«Bayroq» (Funksiyalar) sozlamasini O'CHIRING</b>.\n\n"
-    "O'chirilmasa panel buyurtmani bekor qiladi va\n"
-    "obunachilar tushmay qolishi mumkin.\n\n"
-    "<i>Qanday o'chirishni bilmasangiz — «📖 Qo'llanma»\n"
-    "bo'limiga qarang yoki adminga yozing.</i>"
+    "Instagram xizmatlari uchun — buyurtmadan <b>OLDIN</b>:\n\n"
+    "<b>1. Account Status'ni tekshiring</b>\n"
+    "Sozlamalar → <i>Account Status</i>.\n"
+    "U yerda ogohlantirish/cheklov bo'lsa —\n"
+    "obunachilar darhol tushib ketadi.\n\n"
+    "<b>2. Kategoriya yorlig'ini yashiring</b>\n"
+    "Edit profile → <i>Profile display</i> →\n"
+    "<i>Display category label</i> — <b>OFF</b>.\n\n"
+    "Bajarilmasa panel buyurtmani bekor qilishi\n"
+    "yoki qisman bajarishi mumkin.\n\n"
+    "<i>Batafsil: «📖 Qo'llanma» → 5-bo'lim.</i>"
 )
 
 
@@ -2451,9 +2458,12 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
             "\n\n"
             f"{DIVIDER_SM}\n"
             "<b>⚠️ Instagram uchun</b>\n"
-            "«Bayroq» (Funksiyalar) sozlamasini\n"
-            "oldin <b>o'chiring</b> — aks holda buyurtma\n"
-            "bekor bo'lishi mumkin."
+            "1) Sozlamalar → <i>Account Status</i> —\n"
+            "cheklov yo'qligini tekshiring\n"
+            "2) Edit profile → <i>Profile display</i> →\n"
+            "<i>Display category label</i> — <b>OFF</b>\n\n"
+            "Bajarilmasa buyurtma bekor/qisman\n"
+            "bajarilishi mumkin."
             if is_instagram_service(uz_name)
             else ""
         ),
@@ -2953,14 +2963,25 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "Arzon / kafolatsiz xizmatlar tiklanmaydi.\n\n"
         "<b>4️⃣ Buyurtma bekor bo'lsa?</b>\n"
         "Pul avtomatik balansingizga qaytadi.\n\n"
-        "<b>5️⃣ Instagram'da «Bayroq»ni o'chirish</b>\n"
-        "Instagram obuna xizmatlari uchun MAJBURIY.\n\n"
-        "1. Instagram → Profil → <b>⋮</b> (yoki ⚙️)\n"
-        "2. <b>Sozlamalar va maxfiylik</b>\n"
-        "3. <b>Funksiyalar / Badge</b> bo'limi\n"
-        "4. <b>«Bayroq»ni O'CHIRING</b>\n\n"
-        "<i>O'chirilmasa panel buyurtmani bekor qiladi\n"
-        "va obunachilar tushmay qoladi.</i>\n\n"
+        "<b>5️⃣ Instagram: 2 ta majburiy sozlama</b>\n"
+        "Instagram obuna xizmatlari uchun.\n\n"
+        "<b>A) Account Status — cheklovni tekshirish</b>\n"
+        "1. Profil → yuqori o'ng <b>☰</b>\n"
+        "2. <b>Settings and activity</b>\n"
+        "3. Pastga: <b>Account Status</b>\n"
+        "4. <b>Can your content be recommended?</b>\n"
+        "5. <b>Features you can't use</b>\n\n"
+        "<i>Bu yerda ogohlantirish/cheklov bo'lsa —\n"
+        "yangi obunachilar darhol tushib ketadi.\n"
+        "Avval cheklovni hal qiling.</i>\n\n"
+        "<b>B) Kategoriya yorlig'ini yashirish</b>\n"
+        "1. Profil → <b>Edit profile</b>\n"
+        "2. <b>Profile display</b> bo'limi\n"
+        "3. <b>Display category label</b> → <b>OFF</b>\n"
+        "4. <b>Done</b> (yoki ✓)\n\n"
+        "<i>Faqat professional (Business/Creator)\n"
+        "akkauntlarda bor. Personal akkauntda\n"
+        "bu qadam kerak emas.</i>\n\n"
         f"{DIVIDER_SM}\n"
         "<i>Bepul xizmatlar ham bor —\n"
         "«Tekin nakrutka» tugmasini bosing.</i>",
