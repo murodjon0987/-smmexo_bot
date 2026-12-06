@@ -1432,6 +1432,48 @@ async def _safe_edit(message, text: str, rows: list):
         logger.exception("Xabar yuborilmadi")
 
 
+@dp.errors()
+async def global_error_handler(event: types.ErrorEvent):
+    """Kutilmagan xatoni ushlaydi — foydalanuvchi "jim qolib" ketmasligi uchun.
+
+    Handler ichida xato bo'lsa ham foydalanuvchi javob oladi va bot ishlashda
+    davom etadi. Xato to'liq logga yoziladi (traceback bilan).
+    """
+    e = event.exception
+    logger.exception(f"Handler xatosi: {type(e).__name__}: {e}")
+    upd = event.update
+    user_id = None
+    if upd.message and upd.message.from_user:
+        user_id = upd.message.from_user.id
+    elif upd.callback_query and upd.callback_query.from_user:
+        user_id = upd.callback_query.from_user.id
+
+    # Tugma "osilib" qolmasligi uchun callback'ni yopamiz (ixtiyoriy qadam).
+    if upd.callback_query:
+        try:
+            await upd.callback_query.answer(
+                "Kutilmagan xato. Qaytadan urinib ko'ring.", show_alert=True
+            )
+        except Exception:
+            pass
+
+    if user_id:
+        try:
+            await bot.send_message(
+                user_id,
+                f"<b>⚠️ {fancy('KUTILMAGAN XATO')}</b>\n"
+                f"{DIVIDER}\n\n"
+                "Xizmat vaqtincha javob bermadi.\n"
+                "Qaytadan urinib ko'ring yoki\n"
+                "adminga murojaat qiling.",
+                reply_markup=main_kb(),
+                parse_mode="HTML",
+            )
+        except Exception as send_err:
+            logger.warning(f"xato xabarini yuborib bo'lmadi: {send_err}")
+    return True
+
+
 async def _safe_markup(message, text: str, rows: list, edit: bool = True):
     """Rangli tugmalar bilan yuboradi; xato bo'lsa oddiy tugmalarga o'tadi."""
     global _STYLE_OK

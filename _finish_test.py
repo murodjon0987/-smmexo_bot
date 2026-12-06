@@ -356,6 +356,7 @@ def check_virtual_numbers():
           f"ta'mirlash={config.VNUM_MAINTENANCE}")
 
     check_premium_emoji()
+    check_error_handler()
 
 
 def check_premium_emoji():
@@ -419,6 +420,53 @@ def check_premium_emoji():
 
     asyncio.run(run())
     print(f"[OK] premium emoji: {len(main._PREMIUM_EMOJI)} ta, fallback ishlaydi")
+
+
+def check_error_handler() -> None:
+    """Global xato ushlagichi: handler yiqilsa ham foydalanuvchi javob oladi.
+
+    Busiz foydalanuvchi tugmani bosadi va bot "jim qoladi" — eng yomon UX.
+    """
+    import main
+    from aiogram.types import Chat, ErrorEvent, Message, Update, User
+
+    assert len(main.dp.errors.handlers) >= 1, "global xato ushlagichi yo'q"
+
+    sent = []
+
+    class FakeBot:
+        async def send_message(self, chat_id, text, **kwargs):
+            sent.append((chat_id, text))
+
+    async def run():
+        orig_bot = main.bot
+        main.bot = FakeBot()
+        try:
+            user = User(id=42, is_bot=False, first_name="T")
+            upd = Update(
+                update_id=1,
+                message=Message(
+                    message_id=1,
+                    date=0,
+                    chat=Chat(id=42, type="private"),
+                    from_user=user,
+                    text="salom",
+                ),
+            )
+            ok = await main.global_error_handler(
+                ErrorEvent(update=upd, exception=RuntimeError("test"))
+            )
+            assert ok is True
+            assert len(sent) == 1, sent
+            chat_id, text = sent[0]
+            assert chat_id == 42
+            assert "vaqtincha" in text, text
+            assert text.count("<b>") == text.count("</b>"), text
+        finally:
+            main.bot = orig_bot
+
+    asyncio.run(run())
+    print("[OK] global xato ushlagichi: foydalanuvchi javobsiz qolmaydi")
 
 
 def main() -> int:
