@@ -35,21 +35,12 @@ CARD_2_OWNER = os.getenv("CARD_2_OWNER", CARD_1_OWNER).strip()
 MARKUP_PERCENT = float(os.getenv("MARKUP_PERCENT", "50"))
 USD_TO_UZS = float(os.getenv("USD_TO_UZS", "12800"))
 
-# --- TEXNIK PAUZA (butun bot) ---
-# "1" bo'lsa YANGI buyurtmalar qabul qilinmaydi: mijoz "texnik ishlar
-# olib borilmoqda" xabarini oladi. Balans to'ldirish, profil, buyurtmalarim,
-# referal — hammasi ishlab turadi (mijoz pulini yo'qotmaydi).
-# Mavjud buyurtmalar va ularning holati ham ishlayveradi.
-# "0" (yoki bo'sh) — oddiy rejim.
+# --- TEXNIK PAUZA OLIB TASHLANDI ---
+# Butun bot bo'ylab texnik pauza (MAINTENANCE_MODE) o'chirildi: mijoz
+# "texnik ishlar" xabarini ko'rmaydi, buyurtmalar doim qabul qilinadi.
+# Faqat virtual raqamlar bo'limida o'z ta'mirlash rejimi qoldi
+# (VNUM_MAINTENANCE) — u SMM xizmatlariga ta'sir qilmaydi.
 #
-# DIQQAT: standart "1" — pauza YOQILGAN holda keladi (zarar to'xtashi uchun).
-# Ish tugagach: botda /maint off yoki Render'da MAINTENANCE_MODE=0.
-MAINTENANCE_MODE = os.getenv("MAINTENANCE_MODE", "1").strip().lower() in (
-    "1", "true", "yes", "on"
-)
-# Ixtiyoriy: mijozlarga ko'rsatiladigan qo'shimcha izoh (masalan,
-# "Taxminan 2 soatdan so'ng qayta urinib ko'ring").
-MAINTENANCE_NOTE = os.getenv("MAINTENANCE_NOTE", "").strip()
 # Panel API narxi valyutasi: USD (standart SMM panel) yoki UZS.
 # AUTO ham mumkin, lekin ba'zi qimmat xizmatlarda xato aniqlashi mumkin.
 PANEL_CURRENCY = os.getenv("PANEL_CURRENCY", "AUTO").strip().upper()

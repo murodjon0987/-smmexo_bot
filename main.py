@@ -8,7 +8,11 @@ import time
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, types
 from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramRetryAfter,
+)
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -1680,79 +1684,6 @@ def TITLE(text: str) -> str:
     return f"<b>{fancy(text)}</b>\n{DIVIDER}"
 
 
-# ==================== TEXNIK PAUZA ====================
-# Butun botni to'xtatmasdan FAQAT yangi buyurtmalarni to'sadi.
-# Balans to'ldirish, profil, eski buyurtmalar ishlab turadi — mijoz
-# pulini yo'qotmaydi va bot "o'lik" ko'rinmaydi.
-#
-# Manba: config.MAINTENANCE_MODE (env). Qo'shimcha tezkor boshqaruv —
-# admin uchun /maint buyrug'i (deploy qilmasdan yoqish/o'chirish).
-_MAINT_OVERRIDE: bool | None = None
-
-
-def maint_active() -> bool:
-    """Texnik pauza yoqilganmi (env yoki admin buyrug'i)."""
-    if _MAINT_OVERRIDE is not None:
-        return _MAINT_OVERRIDE
-    return bool(config.MAINTENANCE_MODE)
-
-
-def maintenance_text() -> str:
-    note = config.MAINTENANCE_NOTE
-    tail = f"\n\n<b>🕒 {esc(note)}</b>" if note else ""
-    return (
-        f"<b>🛠 {fancy('TEXNIK ISHLAR')}</b>\n"
-        f"{DIVIDER}\n\n"
-        "<b>⏸ Buyurtmalar vaqtincha qabul qilinmayapti</b>\n\n"
-        "Hozir botda texnik ishlar olib borilmoqda —\n"
-        "xizmatlar tekshirilmoqda va yangilanmoqda.\n\n"
-        "<b>💰 Balansingiz xavfsiz</b>\n"
-        "Buyurtma qabul qilinmagani uchun\n"
-        "<b>hech qanday pul yechilmaydi</b>.\n\n"
-        "<b>✅ Nima ishlaydi</b>\n"
-        "▸ Balans to'ldirish\n"
-        "▸ Buyurtmalarim (eski buyurtmalar)\n"
-        "▸ Profil va do'st taklif qilish\n\n"
-        f"{DIVIDER_SM}\n"
-        "<i>Ishlar tugagach shu botda xabar beramiz.</i>" + tail
-    )
-
-
-def maintenance_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[_url_btn("💬 Admin bilan bog'lanish", f"https://t.me/{config.SUPPORT_USERNAME}")]]
-    )
-
-
-async def _maint_notify(message, *, edit: bool = False) -> None:
-    """Texnik pauza xabarini yuboradi (tahrirlash imkoni bo'lsa — tahrirlaydi)."""
-    text = maintenance_text()
-    if edit:
-        try:
-            await message.edit_text(
-                text, reply_markup=maintenance_kb(), parse_mode="HTML"
-            )
-            return
-        except Exception:
-            pass
-    try:
-        await message.answer(
-            text, reply_markup=maintenance_kb(), parse_mode="HTML"
-        )
-    except Exception as e:
-        logger.warning(f"texnik pauza xabari yuborilmadi: {e}")
-
-
-async def _maint_block_cb(callback: types.CallbackQuery) -> None:
-    """Callback'ni to'sadi (eski inline tugmalar ham ishlamasin)."""
-    try:
-        await callback.answer("🛠 Texnik ishlar olib borilmoqda", show_alert=True)
-    except Exception:
-        pass
-    if callback.message is not None:
-        await _maint_notify(callback.message, edit=True)
-
-
 # Kanal config'dan olinadi (config.SPONSOR_CHANNEL). Kodda hardcode YO'Q —
 # kanal almashtirilsa faqat .env / Render Environment o'zgaradi.
 # Bo'sh bo'lsa majburiy obuna butunlay o'chadi (bot kanalsiz ishlaydi).
@@ -1855,18 +1786,9 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
 
 def _start_text(name: str, balance) -> str:
     """Bosh sahifa matni — preview va real bot bir xil ko'rsin."""
-    maint_line = (
-        f"<b>🛠 {fancy('TEXNIK ISHLAR')}</b>\n"
-        "Hozir yangi buyurtmalar qabul qilinmayapti.\n"
-        "Balans, profil va eski buyurtmalar ishlaydi.\n"
-        f"{DIVIDER_SM}\n\n"
-        if maint_active()
-        else ""
-    )
     return (
         f"<b>👋 Xush kelibsiz, {esc(name)}</b>\n"
         f"{DIVIDER}\n\n"
-        f"{maint_line}"
         f"<b>🚀 @{esc(config.BOT_USERNAME)}</b>\n"
         "<i>Telegram · Instagram · TikTok · YouTube uchun\n"
         "tezkor SMM xizmatlari</i>\n\n"
@@ -2302,9 +2224,6 @@ async def _safe_markup(message, text: str, rows: list, edit: bool = True):
 
 
 async def _send_categories(target, page: int = 0, edit: bool = False):
-    if maint_active():
-        await _maint_notify(target, edit=edit)
-        return
     try:
         services = await get_cached_services()
     except Exception as e:
@@ -2345,9 +2264,6 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
 async def btn_free(message: types.Message, state: FSMContext):
     """Menyudagi TEKIN NAKRUTKA tugmasi — bepul xizmatlar."""
     await state.clear()
-    if maint_active():
-        await _maint_notify(message)
-        return
     services = _free_services()
     if not services:
         await message.answer(
@@ -2383,9 +2299,6 @@ async def btn_free(message: types.Message, state: FSMContext):
 @dp.message(F.text == "Buyurtma berish")  # eski klaviatura
 async def btn_order(message: types.Message, state: FSMContext):
     await state.clear()
-    if maint_active():
-        await _maint_notify(message)
-        return
     if not await _check_sub(message.from_user.id):
         await message.answer(
             "<b>Botdan foydalanish uchun avval\nkanalimizga obuna bo'ling.</b>",
@@ -2398,9 +2311,6 @@ async def btn_order(message: types.Message, state: FSMContext):
 
 @dp.callback_query(F.data.startswith("catpage:"))
 async def cb_cat_page(callback: types.CallbackQuery):
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     try:
         page = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -2413,9 +2323,6 @@ async def cb_cat_page(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("plat:"))
 async def cb_platform(callback: types.CallbackQuery):
     """Platforma tanlandi -> ichki bo'limlar (Obunachilar, Layklar, ...)."""
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     try:
         idx = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -2428,9 +2335,6 @@ async def cb_platform(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("cat:"))
 async def cb_category_legacy(callback: types.CallbackQuery):
     """Eski tugmalar uchun (chat tarixida qolgan bo'lsa)."""
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     try:
         idx = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -2470,9 +2374,6 @@ def _free_services() -> list[dict]:
 @dp.callback_query(F.data == "freecat")
 async def cb_free_category(callback: types.CallbackQuery):
     """🎁 TEKIN NAKRUTKA — bepul xizmatlar ro'yxati."""
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     services = _free_services()
     if not services:
         await callback.answer("Hozircha bepul xizmat yo'q.", show_alert=True)
@@ -2561,9 +2462,6 @@ async def _show_platform(message, idx: int, edit: bool = True, page: int = 0):
 
 @dp.callback_query(F.data.startswith("platp:"))
 async def cb_platform_page(callback: types.CallbackQuery):
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     parts = callback.data.split(":")
     idx = int(parts[1])
     page = int(parts[2]) if len(parts) > 2 else 0
@@ -2574,9 +2472,6 @@ async def cb_platform_page(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("grp:"))
 async def cb_group(callback: types.CallbackQuery):
     """Bo'lim tanlandi -> xizmatlar ro'yxati (sahifalab)."""
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     parts = callback.data.split(":")
     if len(parts) < 3:
         await callback.answer("Xato.", show_alert=True)
@@ -2655,9 +2550,6 @@ async def cb_group(callback: types.CallbackQuery):
 
 @dp.callback_query(F.data.startswith("srv:"))
 async def cb_service(callback: types.CallbackQuery, state: FSMContext):
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     try:
         sid = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -2799,10 +2691,6 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
 
 @dp.message(OrderStates.waiting_for_quantity, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_quantity(message: types.Message, state: FSMContext):
-    if maint_active():
-        await state.clear()
-        await _maint_notify(message)
-        return
     if not message.text.strip().isdigit():
         await message.answer("Faqat raqam kiriting.")
         return
@@ -2838,10 +2726,6 @@ async def step_quantity(message: types.Message, state: FSMContext):
 
 @dp.message(OrderStates.waiting_for_link, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_link(message: types.Message, state: FSMContext):
-    if maint_active():
-        await state.clear()
-        await _maint_notify(message)
-        return
     link = message.text.strip()
     if not (link.startswith("http://") or link.startswith("https://") or link.startswith("@")):
         await message.answer(
@@ -2964,15 +2848,6 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
 
 
 async def _confirm_order_impl(callback: types.CallbackQuery, state: FSMContext):
-    # ENG MUHIM TO'SIQ: texnik pauza paytida pul HECH QACHON yechilmasin.
-    # Bundan oldingi tekshiruvlar eskirgan tugma / eski state uchun
-    # etarli bo'lmasligi mumkin (foydalanuvchi tasdiqlash xabarini
-    # pauza boshlanishidan oldin olgan bo'lishi mumkin).
-    if maint_active():
-        await state.clear()
-        await _maint_block_cb(callback)
-        return
-
     data = await state.get_data()
     if not data or "quantity" not in data:
         await callback.answer("Buyurtma muddati tugagan, qaytadan boshlang.", show_alert=True)
@@ -3279,10 +3154,6 @@ async def cb_status_check(callback: types.CallbackQuery):
 
 @dp.callback_query(F.data.startswith("refill:"))
 async def cb_refill_order(callback: types.CallbackQuery):
-    # Refill ham panelga so'rov yuboradi — texnik ishlar paytida to'samiz.
-    if maint_active():
-        await _maint_block_cb(callback)
-        return
     try:
         jap_order_id = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -4236,10 +4107,9 @@ async def cmd_admin(message: types.Message):
         f"<b>✅ Tasdiqlangan to'lovlar</b> {fmt_uzs(st['uzs_topups'])} so'm\n"
         f"<b>💸 Buyurtmalar summasi</b> {fmt_uzs(st['uzs_spent'])} so'm\n"
         f"<b>🏦 Panel balansi</b> {jap_bal}\n"
-        f"<b>🛠 Texnik pauza</b> {'🔴 YOQILGAN' if maint_active() else '🟢 o‘chiq'}\n\n"
+
         f"{DIVIDER_SM}\n"
         "<b>Buyruqlar</b>\n"
-        "/maint — texnik pauza (on/off)\n"
         "/order ID — buyurtma holatini panelda tekshirish\n"
         "/rassilka — barchaga xabar\n"
         "/users — foydalanuvchilar va kirimlar\n"
@@ -4247,52 +4117,6 @@ async def cmd_admin(message: types.Message):
         "/sync — xizmatlarni yangilash\n"
         "/autosync — avtosinxronlash holati\n"
         "/diag — API diagnostika",
-        parse_mode="HTML",
-    )
-
-
-@dp.message(Command("maint"))
-async def cmd_maint(message: types.Message):
-    """Texnik pauzani deploy qilmasdan yoqish/o'chirish (faqat admin).
-
-    /maint          — holat
-    /maint on       — yoqish
-    /maint off      — o'chirish
-    """
-    global _MAINT_OVERRIDE
-    if message.from_user.id not in config.ADMIN_IDS:
-        return
-    arg = ""
-    try:
-        arg = (message.text or "").split(maxsplit=1)[1].strip().lower()
-    except IndexError:
-        arg = ""
-    if arg in ("on", "1", "yes", "yoq"):
-        _MAINT_OVERRIDE = True
-    elif arg in ("off", "0", "no", "och"):
-        _MAINT_OVERRIDE = False
-    elif arg in ("reset", "auto", "default"):
-        _MAINT_OVERRIDE = None
-
-    active = maint_active()
-    src = (
-        "admin buyrug'i"
-        if _MAINT_OVERRIDE is not None
-        else f"env (MAINTENANCE_MODE={int(config.MAINTENANCE_MODE)})"
-    )
-    await message.answer(
-        f"<b>🛠 {fancy('TEXNIK PAUZA')}</b>\n"
-        f"{DIVIDER}\n\n"
-        f"<b>Holat</b> {'🔴 YOQILGAN' if active else '🟢 O‘CHIRILGAN'}\n"
-        f"<b>Manba</b> {esc(src)}\n\n"
-        f"{DIVIDER_SM}\n"
-        "<b>Buyruqlar</b>\n"
-        "<code>/maint on</code> — to'xtatish\n"
-        "<code>/maint off</code> — davom ettirish\n"
-        "<code>/maint reset</code> — env qiymatiga qaytish\n\n"
-        f"{DIVIDER_SM}\n"
-        "<i>Pauza paytida faqat yangi buyurtmalar to'siladi.\n"
-        "Balans, profil va eski buyurtmalar ishlaydi.</i>",
         parse_mode="HTML",
     )
 
@@ -4385,8 +4209,6 @@ async def cmd_diag(message: types.Message, state: FSMContext):
         f"<b>PANEL_CURRENCY</b> {config.PANEL_CURRENCY}",
         f"<b>MARKUP_PERCENT</b> {config.MARKUP_PERCENT}",
         f"<b>USD_TO_UZS</b> {config.USD_TO_UZS}",
-        f"<b>MAINTENANCE_MODE</b> {'🔴 YOQILGAN' if maint_active() else '🟢 o‘chiq'}",
-        "<i>Boshqarish: /maint on | /maint off</i>\n",
     ]
     try:
         raw = await jap_api.get_raw_services()
@@ -4516,6 +4338,7 @@ async def cmd_addbal(message: types.Message):
 
 class AdminBroadcast(StatesGroup):
     waiting_message = State()
+    waiting_confirm = State()
 
 
 @dp.message(Command("rassilka"))
@@ -4523,34 +4346,152 @@ async def cmd_rassilka(message: types.Message, state: FSMContext):
     if message.from_user.id not in config.ADMIN_IDS:
         return
     await state.set_state(AdminBroadcast.waiting_message)
+    total = len(await db.get_all_user_ids())
     await message.answer(
-        "<b>Rassilka</b>\n\n"
-        "Barcha foydalanuvchilarga yuboriladigan xabarni (matn, rasm, video) yuboring.\n"
-        "Bekor qilish uchun /cancel yozing.",
+        f"<b>📢 {fancy('RASSILKA')}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>👥 Qabul qiluvchilar</b> {total} ta\n\n"
+        "Yuboriladigan xabarni jo'natib yuboring:\n"
+        "▸ matn\n"
+        "▸ rasm + matn (izoh)\n"
+        "▸ video + matn\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Avval ko'rish (preview) chiqadi —\n"
+        "tasdiqlaganingizdan keyingina yuboriladi.</i>\n\n"
+        "Bekor qilish: /cancel",
         parse_mode="HTML",
     )
 
 
 @dp.message(AdminBroadcast.waiting_message)
-async def process_rassilka(message: types.Message, state: FSMContext):
+async def broadcast_preview(message: types.Message, state: FSMContext):
+    """Xabarni qabul qilib, TASDIQLASH so'raydi (yubormaydi)."""
     if message.from_user.id not in config.ADMIN_IDS:
         return
+    # Xabar turi qo'llab-quvvatlanadimi?
+    if not (message.text or message.photo or message.video or message.document):
+        await message.answer(
+            "Matn, rasm, video yoki fayl yuboring.\nBekor qilish: /cancel"
+        )
+        return
+    total = len(await db.get_all_user_ids())
+    await state.update_data(
+        chat_id=message.chat.id,
+        message_id=message.message_id,
+    )
+    await state.set_state(AdminBroadcast.waiting_confirm)
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [_btn(f"✅ Yuborish ({total} ta)", "bc_send")],
+            [_btn("❌ Bekor qilish", "bc_cancel")],
+        ]
+    )
+    await message.answer(
+        f"<b>👀 {fancy('PREVIEW')}</b>\n"
+        f"{DIVIDER}\n\n"
+        "Yuqoridagi xabar <b>aynan shu holatda</b>\n"
+        f"<b>{total} ta</b> foydalanuvchiga yuboriladi.\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Tasdiqlaysizmi?</i>",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data == "bc_cancel")
+async def cb_broadcast_cancel(callback: types.CallbackQuery, state: FSMContext):
+    if callback.from_user.id not in config.ADMIN_IDS:
+        return
     await state.clear()
+    await callback.answer("Bekor qilindi.")
+    try:
+        await callback.message.edit_text("❌ Rassilka bekor qilindi.")
+    except Exception:
+        pass
+
+
+@dp.callback_query(F.data == "bc_send")
+async def cb_broadcast_send(callback: types.CallbackQuery, state: FSMContext):
+    if callback.from_user.id not in config.ADMIN_IDS:
+        return
+    data = await state.get_data()
+    await state.clear()
+    src_chat = data.get("chat_id")
+    src_mid = data.get("message_id")
+    if not src_chat or not src_mid:
+        await callback.answer("Xabar topilmadi, qaytadan boshlang.", show_alert=True)
+        return
+    await callback.answer("Yuborilmoqda...")
+
     user_ids = await db.get_all_user_ids()
-    sent, failed = 0, 0
-    status_msg = await message.answer(f"Yuborilmoqda... (jami: {len(user_ids)} ta)")
-    for uid in user_ids:
+    total = len(user_ids)
+    # Admin o'ziga yubormasin (takroriy xabar chiqmasin)
+    user_ids = [u for u in user_ids if u != callback.from_user.id]
+
+    status = callback.message
+    try:
+        await status.edit_text(
+            f"<b>🚀 {fancy('YUBORILMOQDA')}</b>\n"
+            f"{DIVIDER}\n\n"
+            f"<b>📊 0 / {total}</b>",
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
+
+    sent, blocked, failed = 0, 0, 0
+    step = max(1, total // 20)  # ~20 marta yangilash
+
+    for i, uid in enumerate(user_ids, 1):
         try:
-            await message.copy_to(uid)
+            await bot.copy_message(
+                chat_id=uid,
+                from_chat_id=src_chat,
+                message_id=src_mid,
+            )
             sent += 1
+        except TelegramForbiddenError:
+            blocked += 1   # bot bloklangan / o'chirilgan akkaunt
+        except TelegramRetryAfter as e:
+            # Flood control — kutamiz va qayta urinamiz
+            await asyncio.sleep(e.retry_after + 1)
+            try:
+                await bot.copy_message(
+                    chat_id=uid, from_chat_id=src_chat, message_id=src_mid
+                )
+                sent += 1
+            except Exception:
+                failed += 1
         except Exception:
             failed += 1
-        await asyncio.sleep(0.05)
-    await status_msg.edit_text(
+
+        if i % step == 0 or i == total:
+            pct = int(i * 100 / max(1, total))
+            bar = "▰" * (pct // 10) + "▱" * (10 - pct // 10)
+            try:
+                await status.edit_text(
+                    f"<b>🚀 {fancy('YUBORILMOQDA')}</b>\n"
+                    f"{DIVIDER}\n\n"
+                    f"<b>📊 {i} / {total}</b>  ({pct}%)\n"
+                    f"{bar}\n\n"
+                    f"<b>✅ Yuborildi</b> {sent}\n"
+                    f"<b>🚫 Bloklagan</b> {blocked}",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                pass
+        # Telegram limiti: ~30 xabar/soniyada. 0.04 s = 25/s — xavfsiz.
+        await asyncio.sleep(0.04)
+
+    await status.edit_text(
         f"<b>📢 {fancy('RASSILKA YAKUNLANDI')}</b>\n"
         f"{DIVIDER}\n\n"
+        f"<b>👥 Jami</b> {total} ta\n"
         f"<b>✅ Yetib bordi</b> {sent} ta\n"
-        f"<b>⚠️ Bloklagan / xato</b> {failed} ta",
+        f"<b>🚫 Bloklagan</b> {blocked} ta\n"
+        f"<b>⚠️ Xato</b> {failed} ta\n\n"
+        f"{DIVIDER_SM}\n"
+        f"<i>Bloklaganlar keyingi rassilkada ham o'tkazib yuboriladi.</i>",
         parse_mode="HTML",
     )
 
