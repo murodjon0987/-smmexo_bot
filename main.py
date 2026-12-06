@@ -1353,6 +1353,29 @@ BUTTON_STYLE = "primary"
 DIVIDER = "━━━━━━━━━━━━━━━"
 DIVIDER_SM = "▸▸▸▸▸▸▸▸▸▸▸▸"
 
+# Panelning RASMIY ogohlantirishi (Instagram xizmatlari uchun).
+# Bu bizning taxminimiz emas — panel aynan shu talabni qo'yadi: obuna
+# sotib olishdan oldin akkauntdagi "Bayroq" (Funksiyalar / Badge) sozlamasi
+# o'chirilgan bo'lishi shart, aks holda panel buyurtmani bekor qiladi.
+# Mijoz buni oldindan bilmasa — puli yechiladi, keyin buyurtma bekor
+# bo'ladi va "nega ishlamadi?" degan shikoyat keladi.
+INSTAGRAM_NOTICE = (
+    "<b>⚠️ MUHIM OGOHLANTIRISH</b>\n"
+    "Instagram xizmatlari uchun:\n\n"
+    "Buyurtma berishdan <b>OLDIN</b> akkauntingizdagi\n"
+    "<b>«Bayroq» (Funksiyalar) sozlamasini O'CHIRING</b>.\n\n"
+    "O'chirilmasa panel buyurtmani bekor qiladi va\n"
+    "obunachilar tushmay qolishi mumkin.\n\n"
+    "<i>Qanday o'chirishni bilmasangiz — «📖 Qo'llanma»\n"
+    "bo'limiga qarang yoki adminga yozing.</i>"
+)
+
+
+def is_instagram_service(name: str) -> bool:
+    """Xizmat Instagram'ga tegishlimi (ogohlantirish kerakmi)."""
+    low = (name or "").lower()
+    return any(k in low for k in ("instagram", "insta", "ig ", "ig-", "инстаграм"))
+
 
 def fancy(text: str) -> str:
     """Sarlavhalar uchun qalin (matematik) shrift.
@@ -2422,7 +2445,18 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         "Miqdorni yozing:\n"
         f"<code>{min_q}</code> – <code>{max_q}</code>\n\n"
         "<i>Boshlanish vaqti xizmatga qarab farq qiladi.\n"
-        "Buyurtma holatini «Buyurtmalarim» da kuzatib boring.</i>",
+        "Buyurtma holatini «Buyurtmalarim» da kuzatib boring.</i>"
+        + (
+            # Instagram uchun panel talabini OLDINDAN aytamiz.
+            "\n\n"
+            f"{DIVIDER_SM}\n"
+            "<b>⚠️ Instagram uchun</b>\n"
+            "«Bayroq» (Funksiyalar) sozlamasini\n"
+            "oldin <b>o'chiring</b> — aks holda buyurtma\n"
+            "bekor bo'lishi mumkin."
+            if is_instagram_service(uz_name)
+            else ""
+        ),
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
@@ -2494,13 +2528,26 @@ async def step_link(message: types.Message, state: FSMContext):
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
             [_btn(confirm_label, "confirm_order")],
-            [_btn("Bekor qilish", "cancel_order")],
+            # "Bekor qilish" ataylab YO'Q: mijoz buyurtmani har safar
+            # bekordan-bekor qilib, panelda "bekor qilish" tarixi
+            # to'planib qolardi (panel buni akkauntga nisbatan salbiy
+            # baholaydi). Chiqish uchun pastdagi «Orqaga» tugmasi bor —
+            # u state'ni tozalaydi va hech qanday pul yechilmaydi.
+            [_btn("← Orqaga", "back_home")],
         ]
     )
     sum_line = (
         "<b>BEPUL</b> · 0 so'm"
         if uzs_needed == 0
         else f"<b>{fmt_uzs(uzs_needed)} so'm</b>"
+    )
+    # Instagram xizmatlari uchun panelning RASMIY ogohlantirishi.
+    # Mijoz buni oldindan bilishi shart — keyin "bekor bo'ldi" degan
+    # shikoyat kelmasin.
+    notice = (
+        f"\n\n{INSTAGRAM_NOTICE}"
+        if is_instagram_service(str(data.get("service_name", "")))
+        else ""
     )
     await message.answer(
         f"<b>📄 {fancy('BUYURTMA TASDIQLASH')}</b>\n"
@@ -2510,14 +2557,32 @@ async def step_link(message: types.Message, state: FSMContext):
         f"<b>🔗 Havola</b>\n<code>{esc(link)}</code>\n\n"
         f"{DIVIDER_SM}\n"
         f"{sum_line}\n\n"
-        "Tasdiqlaysizmi?",
+        "Tasdiqlaysizmi?"
+        f"{notice}",
         reply_markup=ikb,
         parse_mode="HTML",
     )
 
 
+@dp.callback_query(F.data == "back_home")
+async def cb_back_home(callback: types.CallbackQuery, state: FSMContext):
+    """Tasdiqlashdan xavfsiz chiqish — hech qanday pul yechilmaydi.
+
+    «Bekor qilish» tugmasi olib tashlandi (mijoz uni takror-takror bosib,
+    panelda salbiy tarix qoldirardi). «Orqaga» esa shunchaki state'ni
+    tozalaydi — buyurtma yaratilmaydi va pul tegilmaydi.
+    """
+    await state.clear()
+    await callback.answer("Bekor qilindi.")
+    await callback.message.edit_text(
+        f"<b>🏠 {fancy('BOSH MENYU')}</b>\n{DIVIDER}\n\n"
+        "<i>Buyurtma berilmadi — pul yechilmadi.</i>"
+    )
+
+
 @dp.callback_query(F.data == "cancel_order")
 async def cb_cancel_order(callback: types.CallbackQuery, state: FSMContext):
+    """ESKI tugma uchun (mijozda avvaldan qolgan xabarlar ishlashi kerak)."""
     await state.clear()
     await callback.answer("Bekor qilindi.")
     await callback.message.edit_text("Buyurtma bekor qilindi.")
@@ -2602,7 +2667,7 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
                         "confirm_order",
                     )
                 ],
-                [_btn("Bekor qilish", "cancel_order")],
+                [_btn("← Orqaga", "back_home")],
             ]
         )
         await callback.answer()
@@ -2863,6 +2928,14 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "Arzon / kafolatsiz xizmatlar tiklanmaydi.\n\n"
         "<b>4️⃣ Buyurtma bekor bo'lsa?</b>\n"
         "Pul avtomatik balansingizga qaytadi.\n\n"
+        "<b>5️⃣ Instagram'da «Bayroq»ni o'chirish</b>\n"
+        "Instagram obuna xizmatlari uchun MAJBURIY.\n\n"
+        "1. Instagram → Profil → <b>⋮</b> (yoki ⚙️)\n"
+        "2. <b>Sozlamalar va maxfiylik</b>\n"
+        "3. <b>Funksiyalar / Badge</b> bo'limi\n"
+        "4. <b>«Bayroq»ni O'CHIRING</b>\n\n"
+        "<i>O'chirilmasa panel buyurtmani bekor qiladi\n"
+        "va obunachilar tushmay qoladi.</i>\n\n"
         f"{DIVIDER_SM}\n"
         "<i>Bepul xizmatlar ham bor —\n"
         "«Tekin nakrutka» tugmasini bosing.</i>",
