@@ -373,6 +373,7 @@ def check_virtual_numbers():
           f"ta'mirlash={config.VNUM_MAINTENANCE}")
 
     check_premium_emoji()
+    check_db_concurrency()
     check_panel_down()
     check_style_fallback()
     check_error_handler()
@@ -439,6 +440,68 @@ def check_premium_emoji():
 
     asyncio.run(run())
     print(f"[OK] premium emoji: {len(main._PREMIUM_EMOJI)} ta, fallback ishlaydi")
+
+
+def check_db_concurrency() -> None:
+    """DB poyga (race) himoyasi — SQLite yo'lida ham, Postgres DDL'ida ham.
+
+    Real holat: Telegram bir xabarni ikki marta yuborishi yoki foydalanuvchi
+    /start + tugmani bir vaqtda bosishi mumkin. Ikki so'rov parallel kelsa
+    "SELECT -> INSERT" usuli `UniqueViolationError` beradi (Postgres) yoki
+    "database is locked" (SQLite). Shuning uchun atomik upsert + lock shart.
+    """
+    import inspect
+    import tempfile
+
+    import database as db
+
+    src = inspect.getsource(db)
+
+    # 1) Postgres eski bazada referred_by ustuni qo'shilishi shart
+    pg_init = src.split("async def init_db()")[1].split("async def get_or_create_user")[0]
+    assert "ADD COLUMN IF NOT EXISTS referred_by" in pg_init, (
+        "Postgres migratsiyasi yo'q: eski bazada 'column referred_by does not exist' bo'ladi"
+    )
+
+    # 2) atomik upsert
+    fn = inspect.getsource(db.get_or_create_user)
+    assert "ON CONFLICT" in fn, "get_or_create_user atomik emas (parallel INSERT race)"
+    # Eski "SELECT -> INSERT" usuli qolmagan bo'lsin
+    assert "if not row:" not in fn, "get_or_create_user hali ham SELECT->INSERT usulida"
+
+    # 3) pool yaratish lock bilan
+    pool_fn = inspect.getsource(db._get_pool)
+    assert "LOCK" in pool_fn.upper(), "_get_pool lock'siz (parallel pool yaratish)"
+
+    # 4) SQLite'da haqiqiy parallel sinov
+    tmp = tempfile.mktemp(suffix=".db")
+    old_path, old_pg = db.DB_PATH, db.USE_PG
+
+    async def run():
+        db.DB_PATH = tmp
+        db.USE_PG = False
+        try:
+            await db.init_db()
+            res = await asyncio.gather(
+                *[db.get_or_create_user(5001, "r", "R") for _ in range(10)],
+                return_exceptions=True,
+            )
+            errs = [r for r in res if isinstance(r, Exception)]
+            assert not errs, f"parallel create xato: {errs[:2]}"
+            assert all(isinstance(r, dict) and r["user_id"] == 5001 for r in res), res
+
+            # parallel balans qo'shish yo'qolmasin
+            await asyncio.gather(*[db.add_balance(5001, 100) for _ in range(10)])
+            assert await db.get_balance(5001) == 1000, await db.get_balance(5001)
+        finally:
+            db.DB_PATH, db.USE_PG = old_path, old_pg
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+    asyncio.run(run())
+    print("[OK] DB poyga: parallel get_or_create_user atomik, migratsiya joyida")
 
 
 def check_panel_down() -> None:

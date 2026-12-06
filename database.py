@@ -1,5 +1,6 @@
 import os
 import time
+import asyncio
 import aiosqlite
 import config
 
@@ -7,13 +8,29 @@ DB_PATH = os.getenv("DB_PATH") or os.path.join(os.path.dirname(__file__), "bot.d
 USE_PG = bool(config.DATABASE_URL)
 
 _pg_pool = None
+_pg_lock: "asyncio.Lock | None" = None
 
 
 async def _get_pool():
-    global _pg_pool
-    if _pg_pool is None:
-        import asyncpg
-        _pg_pool = await asyncpg.create_pool(config.DATABASE_URL, min_size=1, max_size=5)
+    """Ulanishlar hovuzini qaytaradi (bir marta yaratiladi).
+
+    MUHIM: bir vaqtda bir nechta korutina chaqirsa (startup, auto-sync,
+    web server), lock bo'lmasa HAR BIRI alohida pool yaratadi. Natijada
+    Postgres ulanish limiti tugaydi va bot butunlay DB'ga murojaat qila
+    olmaydi. Shuning uchun yaratishni lock bilan himoyalaymiz.
+    """
+    global _pg_pool, _pg_lock
+    if _pg_pool is not None:
+        return _pg_pool
+    if _pg_lock is None:
+        _pg_lock = asyncio.Lock()
+    async with _pg_lock:
+        if _pg_pool is None:
+            import asyncpg
+
+            _pg_pool = await asyncpg.create_pool(
+                config.DATABASE_URL, min_size=1, max_size=5
+            )
     return _pg_pool
 
 
@@ -63,6 +80,13 @@ async def init_db():
                     created_at INTEGER
                 );
             """)
+            # MIGRATSIYA: eski bazada bu ustun bo'lmasligi mumkin.
+            # `CREATE TABLE IF NOT EXISTS` mavjud jadvalni o'zgartirmaydi,
+            # shuning uchun ustunni alohida qo'shamiz. Aks holda referal
+            # kodi `column "referred_by" does not exist` bilan yiqiladi.
+            await conn.execute(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by BIGINT DEFAULT NULL"
+            )
         return
 
     async with aiosqlite.connect(DB_PATH) as db:
@@ -116,42 +140,45 @@ async def init_db():
 
 
 async def get_or_create_user(user_id: int, username: str | None, full_name: str) -> dict:
+    """Foydalanuvchini oladi yoki yaratadi — ATOMIK (race-safe).
+
+    MUHIM: avval "SELECT -> yo'q bo'lsa INSERT" qilinardi. Ikki so'rov bir
+    vaqtda kelsa (Telegram xabarni takrorlashi, /start + tugma, auto-sync)
+    ikkalasi ham INSERT qilardi va biri `UniqueViolationError` bilan
+    yiqilardi. Endi bitta atomik `INSERT ... ON CONFLICT DO UPDATE`.
+    """
     if USE_PG:
         pool = await _get_pool()
         async with pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT * FROM users WHERE user_id = $1", user_id)
-            if not row:
-                await conn.execute(
-                    "INSERT INTO users (user_id, username, full_name, uzs_balance, created_at) VALUES ($1, $2, $3, 0, $4)",
-                    user_id, username or "", full_name, int(time.time()),
-                )
-                row = await conn.fetchrow("SELECT * FROM users WHERE user_id = $1", user_id)
-            else:
-                await conn.execute(
-                    "UPDATE users SET username = $1, full_name = $2 WHERE user_id = $3",
-                    username or "", full_name, user_id,
-                )
+            row = await conn.fetchrow(
+                """
+                INSERT INTO users (user_id, username, full_name, uzs_balance, created_at)
+                VALUES ($1, $2, $3, 0, $4)
+                ON CONFLICT (user_id) DO UPDATE
+                    SET username = EXCLUDED.username,
+                        full_name = EXCLUDED.full_name
+                RETURNING *
+                """,
+                user_id, username or "", full_name, int(time.time()),
+            )
         return dict(row)
 
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=30) as db:
         db.row_factory = aiosqlite.Row
+        await db.execute(
+            """
+            INSERT INTO users (user_id, username, full_name, uzs_balance, created_at)
+            VALUES (?, ?, ?, 0, ?)
+            ON CONFLICT(user_id) DO UPDATE
+                SET username = excluded.username,
+                    full_name = excluded.full_name
+            """,
+            (user_id, username or "", full_name, int(time.time())),
+        )
+        await db.commit()
         async with db.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)) as cur:
             row = await cur.fetchone()
-        if not row:
-            await db.execute(
-                "INSERT INTO users (user_id, username, full_name, uzs_balance, created_at) VALUES (?, ?, ?, 0, ?)",
-                (user_id, username or "", full_name, int(time.time())),
-            )
-            await db.commit()
-            async with db.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)) as cur:
-                row = await cur.fetchone()
-        else:
-            await db.execute(
-                "UPDATE users SET username = ?, full_name = ? WHERE user_id = ?",
-                (username or "", full_name, user_id),
-            )
-            await db.commit()
-        return dict(row)
+    return dict(row)
 
 
 async def get_balance(user_id: int) -> int:
