@@ -1354,30 +1354,54 @@ DIVIDER = "━━━━━━━━━━━━━━━"
 DIVIDER_SM = "▸▸▸▸▸▸▸▸▸▸▸▸"
 
 # Instagram xizmatlari uchun ogohlantirish.
-# MUHIM: avval bu yerda "«Bayroq» (Funksiyalar) bo'limi" deb yozilgan edi —
-# Instagram'da bunday bo'lim YO'Q. Mijoz uni qidirib topa olmay, adminga
-# yozardi. Endi Instagram'da HAQIQATAN mavjud ikki yo'l ko'rsatiladi:
-#   1) Account Status — akkauntda cheklov (restriction) bor-yo'qligini
-#      tekshirish. Cheklov bo'lsa yangi obunachilar darhol tushib ketadi.
-#   2) Profile display -> Display category label — profilda ko'rinadigan
-#      "kategoriya yorlig'i". Professional akkauntda u ko'rinib tursa,
-#      akkaunt "tijorat" sifatida ajralib qoladi.
+# ---------------------------------------------------------------
+# TARIX (muhim — takrorlanmasin):
+#   1-xato: "Sozlamalar → Funksiyalar/Badge → Bayroqni o'chiring".
+#           Instagram'da bunday bo'lim YO'Q edi.
+#   2-xato: "Account Status ham o'chirilyapti" deb o'ylash.
+#           Yo'q — Account Status faqat NATIJANI ko'rsatadi (skrinshot:
+#           "Your account meets all our guidelines" + 5 yashil ✓).
+# HAQIQIY javob (Instagram Help Center, help.instagram.com/1542122179895279):
+#   "Flag for review" HAQIQATAN BOR — lekin u:
+#     • Privacy / Account Status ichida EMAS
+#     • "Follow and invite friends" bo'limida
+#     • Faqat MOBIL ilovada (veb versiyada YO'Q)
+#     • Bosqichma-bosqich tarqatilmoqda — ba'zi akkauntlarda umuman
+#       ko'rinmasligi mumkin (Instagram o'zi "may not be available to
+#       you yet" deb yozgan)
+# Panel aynan shu sozlamani nazarda tutadi: yoqilgan bo'lsa, panel
+# yuborgan obunachilar "Flagged for review" navbatiga tushadi va
+# obunachi SONI oshmaydi — buyurtma "stuck" bo'lib qoladi.
 INSTAGRAM_NOTICE = (
-    "<b>⚠️ MUHIM OGOHLANTIRISH</b>\n"
-    "Instagram xizmatlari uchun — buyurtmadan <b>OLDIN</b>:\n\n"
-    "<b>1. Account Status'ni tekshiring</b>\n"
-    "Profil → <b>☰</b> → <i>Settings and activity</i>\n"
-    "→ pastga → <i>More info and support</i>\n"
-    "→ <b>Account Status</b>\n\n"
-    "<i>(«Accounts Centre» EMAS — bu Meta'ning\n"
-    "boshqa bo'limi, Instagram sozlamasi emas)</i>\n\n"
-    "U yerda ogohlantirish/cheklov bo'lsa —\n"
-    "obunachilar darhol tushib ketadi.\n\n"
-    "<b>2. Kategoriya yorlig'ini yashiring</b>\n"
-    "Edit profile → <i>Profile display</i> →\n"
-    "<i>Display category label</i> — <b>OFF</b>.\n\n"
-    "Bajarilmasa panel buyurtmani bekor qilishi\n"
-    "yoki qisman bajarishi mumkin.\n\n"
+    "<b>⚠️ MUHIM — buyurtmadan OLDIN</b>\n"
+    "Instagram obunachi buyurtmasi uchun:\n\n"
+    "<b>🔴 ASOSIY SOZLAMA — «Flag for review»</b>\n"
+    "Panel aytgan «bayroq» — aynan shu sozlama.\n"
+    "U yoqilgan bo'lsa, kelgan obunachilar\n"
+    "<b>«Flagged for review»</b> navbatiga tushadi va\n"
+    "profilingizdagi SON oshmaydi.\n\n"
+    "Qanday o'chiriladi:\n"
+    "1. Profil → yuqori o'ng <b>☰</b>\n"
+    "2. <b>Follow and invite friends</b>\n"
+    "   <i>(«Obuna bo'lish va taklif qilish»)</i>\n"
+    "3. <b>Flag for review</b> — <b>OFF</b> qiling\n\n"
+    "<i>Topa olmasangiz: Sozlamalar → qidiruvga\n"
+    "<b>flag</b> yoki <b>review</b> deb yozing.</i>\n"
+    "<i>Faqat telefonda bor — kompyuterda YO'Q.</i>\n"
+    "<i>Ko'rinmasa — Instagram uni hali akkauntingizga\n"
+    "bermagan. Bu sizning xatoingiz emas.</i>\n\n"
+    "<b>🟢 QO'SHIMCHA — Hisob holati</b>\n"
+    "Profil → ☰ → <i>Settings and activity</i> →\n"
+    "pastga → <i>More info and support</i> →\n"
+    "<b>Account Status</b>\n"
+    "<i>(«Accounts Centre» EMAS — u Meta'ning\n"
+    "boshqa bo'limi, Instagram sozlamasi emas)</i>\n"
+    "Bu sahifada o'chiriladigan tugma YO'Q —\n"
+    "u faqat natijani ko'rsatadi:\n"
+    "✅ «Your account meets all our guidelines»\n"
+    "   — akkaunt toza, xavotir yo'q.\n"
+    "⚠️ Sariq/qizil ogohlantirish bo'lsa —\n"
+    "avval o'sha cheklovni hal qiling.\n\n"
     "<i>Batafsil: «📖 Qo'llanma» → 5-bo'lim.</i>"
 )
 
@@ -1386,6 +1410,272 @@ def is_instagram_service(name: str) -> bool:
     """Xizmat Instagram'ga tegishlimi (ogohlantirish kerakmi)."""
     low = (name or "").lower()
     return any(k in low for k in ("instagram", "insta", "ig ", "ig-", "инстаграм"))
+
+
+# ============================================================
+# KAFOLAT VA TEZLIK
+# ============================================================
+# MUHIM: panel API kafolat muddatini ham, tezlikni ham ALOHIDA maydon
+# sifatida BERMAYDI. Ular faqat xizmat NOMI ichida yozilgan:
+#   "IG HQ Obunachi (30 kun)"    -> 30 kun kafolat
+#   "IG Obunachi ⭐ Butun umr 🔥" -> umrbod kafolat
+#   "⚡️TEZKOR Obunachi⚡️"       -> tez xizmat
+# Shuning uchun nomni tahlil qilamiz va mijozga ANIQ ko'rsatamiz.
+# Taxmin qilmaymiz: nomda nima yozilgan bo'lsa, o'shani ko'rsatamiz.
+
+# Kafolat muddati: (marta, birlik) -> nomda qanday yozilgani
+_WARRANTY_DAYS_RE = re.compile(
+    r"(\d+)\s*[-–]?\s*(\d+)?\s*(kun|kunlik|day|days)\b",
+    re.I,
+)
+_WARRANTY_FOREVER_RE = re.compile(
+    r"(butun\s*umr|umrbod|umr\s*bo'?yi|umrlik|lifetime|бессрочн|навсегда)",
+    re.I,
+)
+# "NoRefill" / "No Refill" — panel ANIQ "kafolat yo'q" deb yozgan.
+# Bu "ko'rsatilmagan" dan farq qiladi: bilsak, mijozga to'g'ri aytamiz.
+_WARRANTY_NONE_RE = re.compile(
+    r"(no\s*[-_]?\s*refill|norefill|kafolatsiz|без\s*гарант)",
+    re.I,
+)
+# "4–YIL" / "4 yil" kabi yozuvlar
+_WARRANTY_YEARS_RE = re.compile(r"(\d+)\s*[-–]?\s*(yil|year|лет)", re.I)
+# "2 oy" / "3 oy" kabi
+_WARRANTY_MONTHS_RE = re.compile(r"(\d+)\s*[-–]?\s*(oy|month)", re.I)
+
+
+def get_warranty(name: str) -> str:
+    """Xizmat nomidan kafolat muddatini ajratib oladi.
+
+    Qaytaradi: "30 kun", "90 kun", "butun umr", "4 yil", "" (topilmadi).
+    Nomda yozilmagan bo'lsa BO'SH qaytadi — taxmin qilmaymiz.
+    "NoRefill" bo'lsa ham bo'sh qaytadi — uni `warranty_line` alohida
+    "Kafolatsiz" deb ko'rsatadi.
+    """
+    n = str(name or "")
+    if _WARRANTY_NONE_RE.search(n):
+        return ""
+    if _WARRANTY_FOREVER_RE.search(n):
+        return "butun umr"
+    m = _WARRANTY_DAYS_RE.search(n)
+    if m:
+        a = m.group(1)
+        b = m.group(2)
+        return f"{a}–{b} kun" if b else f"{a} kun"
+    m = _WARRANTY_MONTHS_RE.search(n)
+    if m:
+        return f"{m.group(1)} oy"
+    m = _WARRANTY_YEARS_RE.search(n)
+    if m:
+        return f"{m.group(1)} yil"
+    return ""
+
+
+def get_warranty_days(name: str) -> int:
+    """Kafolatni KUNLARDA qaytaradi (solishtirish/saralash uchun).
+
+    0 = kafolat yo'q yoki nomda yozilmagan.
+    """
+    n = str(name or "")
+    if _WARRANTY_NONE_RE.search(n):
+        return 0
+    if _WARRANTY_FOREVER_RE.search(n):
+        return 99999  # umrbod = eng yuqori
+    m = _WARRANTY_DAYS_RE.search(n)
+    if m:
+        # "30-60 kun" -> eng kichigini olamiz (ehtiyotkorlik)
+        return int(m.group(1))
+    m = _WARRANTY_MONTHS_RE.search(n)
+    if m:
+        return int(m.group(1)) * 30
+    m = _WARRANTY_YEARS_RE.search(n)
+    if m:
+        return int(m.group(1)) * 365
+    return 0
+
+
+# Tezlik toifalari — nomdagi kalit so'zlar bo'yicha.
+# Tartib MUHIM: birinchi mos kelgani ishlatiladi.
+# DIQQAT: "speed" so'zini ATAYLAB qo'shmadim — panel nomlarida u shunchaki
+# maydon nomi ("Speed : 📍10K/D") bo'lib, xizmat tezligini bildirmaydi.
+_SPEED_RULES = (
+    # (kalit so'zlar, daraja, yorliq, emoji)
+    (("juda tez", "super fast", "eng tezkor", "ultra fast", "instant", "darhol"),
+     "fast", "Juda tez", "⚡️⚡️"),
+    (("tezkor", "tez", "fast", "быстр", "скоро"),
+     "medium", "Tezkor", "⚡️"),
+    (("sekin", "slow", "медленн"),
+     "slow", "Sekin", "🐢"),
+)
+
+# ANIQ tezlik: nom ichida "10K/D", "200K/kun", "5K/day" kabi yozilgan.
+# Bu eng ishonchli ma'lumot — panel aynan shuni yozgan.
+_EXPLICIT_SPEED_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*([KkMm])\s*(?:[\/•]\s*)?(?:kun|kunda|kuniga|day|d)\b",
+    re.I,
+)
+# "500-1K/D" / "5,000-10,000/day" kabi oraliq
+_EXPLICIT_RANGE_RE = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*([KkMm])?\s*[-–]\s*(\d+(?:[.,]\d+)?)\s*([KkMm])\s*"
+    r"(?:[\/•]\s*)?(?:kun|kunda|kuniga|day|d)\b",
+    re.I,
+)
+
+# Boshlanish (start) vaqti — nom ichida yozilgan bo'lsa
+_START_RULES = (
+    (("instant", "darhol", "0-5min", "0-5 min"), "darhol"),
+    (("0-10min", "0-10 min"), "0–10 daqiqa"),
+    (("0-30min", "0-30 min"), "0–30 daqiqa"),
+    (("0-1hr", "0-1 hr", "0-1h"), "0–1 soat"),
+    (("0-6hr", "0-6 hr", "0-6h"), "0–6 soat"),
+    (("0-12hr", "0-12 hr"), "0–12 soat"),
+    (("0-24hr", "0-24 hr", "24hr"), "0–24 soat"),
+)
+
+
+def _fmt_speed_num(value: float, unit: str) -> str:
+    """10000 -> '10K', 1_000_000 -> '1M'."""
+    u = unit.upper()
+    if u == "M":
+        return f"{value:g}M"
+    if u == "K":
+        return f"{value:g}K"
+    return f"{value:g}"
+
+
+def get_explicit_speed(name: str) -> str:
+    """Nomda ANIQ yozilgan tezlikni oladi: '10K/D' -> '10K / kun'.
+
+    Panel tezlikni alohida maydonda bermaydi, lekin ba'zi xizmatlar
+    nomida aniq yozib qo'yilgan. Bu eng ishonchli ma'lumot — taxmin emas.
+    """
+    n = str(name or "")
+    m = _EXPLICIT_RANGE_RE.search(n)
+    if m:
+        lo, unit_l, hi, unit_hi = m.groups()
+        unit = unit_hi or unit_l or "K"
+        lo_s = _fmt_speed_num(float(lo.replace(",", ".")), unit if not unit_l else unit_l)
+        hi_s = _fmt_speed_num(float(hi.replace(",", ".")), unit)
+        return f"{lo_s}–{hi_s} / kun"
+    m = _EXPLICIT_SPEED_RE.search(n)
+    if m:
+        val, unit = m.groups()
+        return f"{_fmt_speed_num(float(val), unit)} / kun"
+    return ""
+
+
+def get_speed_per_day(name: str) -> float:
+    """Nomda ANIQ yozilgan kunlik tezlikni SON sifatida qaytaradi.
+
+    "10K/D" -> 10000.0, "1M/D" -> 1000000.0, "200K/kun" -> 200000.0.
+    Nomda yozilmagan bo'lsa 0.0 (taxmin qilmaymiz).
+    """
+    n = str(name or "")
+    m = _EXPLICIT_RANGE_RE.search(n)
+    if m:
+        # Oraliqda ehtiyotkorlik uchun ENG KICHIGINI olamiz.
+        lo, unit_l, _hi, unit_hi = m.groups()
+        unit = unit_l or unit_hi or "K"
+        mult = {"K": 1000.0, "M": 1000000.0}.get(unit.upper(), 1.0)
+        return float(lo.replace(",", ".")) * mult
+    m = _EXPLICIT_SPEED_RE.search(n)
+    if m:
+        val, unit = m.groups()
+        mult = {"K": 1000.0, "M": 1000000.0}.get(unit.upper(), 1.0)
+        return float(val) * mult
+    return 0.0
+
+
+def eta_line(name: str, qty: int) -> str:
+    """Aniq tezlik bo'lsa — buyurtma qancha vaqtda tugashini hisoblaydi.
+
+    Faqat panel nomida tezlik YOZILGAN bo'lsa ishlaydi. Aks holda bo'sh —
+    chunki taxmin qilib "1 kun" deb yozish mijozni aldaydi.
+    """
+    per_day = get_speed_per_day(name)
+    if per_day <= 0 or qty <= 0:
+        return ""
+    days = qty / per_day
+    if days < 1:
+        hours = days * 24
+        if hours < 1:
+            return "<i>~1 soat ichida</i>"
+        return f"<i>~{hours:.0f} soat ichida</i>"
+    if days < 2:
+        return "<i>~1 kunda</i>"
+    return f"<i>~{days:.0f} kunda</i>"
+
+
+def get_start_time(name: str) -> str:
+    """Nomda yozilgan boshlanish vaqtini oladi: 'Instant' -> 'darhol'."""
+    low = str(name or "").lower()
+    for keys, label in _START_RULES:
+        if any(k in low for k in keys):
+            return label
+    return ""
+
+
+def get_speed(name: str) -> tuple[str, str, str]:
+    """Xizmat nomidan tezlik toifasini aniqlaydi.
+
+    Qaytaradi: (daraja, yorliq, emoji)
+      ("fast",   "Juda tez", "⚡️⚡️")
+      ("medium", "Tezkor",   "⚡️")
+      ("slow",   "Sekin",    "🐢")
+      ("",       "",         "")   <- nomda tezlik yozilmagan
+    """
+    low = str(name or "").lower()
+    for keys, level, label, emoji in _SPEED_RULES:
+        if any(k in low for k in keys):
+            return level, label, emoji
+    return "", "", ""
+
+
+def speed_line(name: str, rate: float = 0, min_q: int = 0) -> str:
+    """Mijozga ko'rsatiladigan TEZLIK qatori.
+
+    Ustuvorlik:
+      1) Nomda ANIQ yozilgan tezlik ("10K/D") — eng ishonchli
+      2) Nomdagi sifat so'zi ("TEZKOR", "Juda tez")
+      3) Nomda hech narsa yo'q -> NARX bo'yicha ehtiyotkor baho
+         (panelda tezlik maydoni YO'Q; arzon xizmat sekin bo'ladi —
+         bu kuzatilgan qonuniyat, taxmin ekanini ochiq yozamiz)
+    """
+    expl = get_explicit_speed(name)
+    if expl:
+        return f"📈 <b>{expl}</b>"
+    level, label, emoji = get_speed(name)
+    if level:
+        return f"{emoji} <b>{label}</b>"
+    try:
+        r = float(rate or 0)
+    except (TypeError, ValueError):
+        r = 0.0
+    if r <= 0:
+        return ""
+    if r < 8000:
+        return "🐢 <b>Sekin</b> <i>(arzon xizmat)</i>"
+    if r < 16000:
+        return "🔄 <b>O'rtacha</b>"
+    return "⚡️ <b>Tezroq</b>"
+
+
+def warranty_line(name: str) -> str:
+    """Mijozga ko'rsatiladigan KAFOLAT qatori (nomdan olinadi).
+
+    Uch xil holat — uchtasi ham mijoz uchun FARQLI:
+      • "30 kun"          -> kafolat bor, Refill ishlaydi
+      • "Kafolatsiz"      -> panel ANIQ "NoRefill" deb yozgan
+      • "ko'rsatilmagan"  -> nomda hech narsa yozilmagan (noma'lum)
+    Oxirgi ikkisini bir xil ko'rsatish xato bo'lardi: birinchisida
+    mijoz Refill'ni bekorga qidiradi, ikkinchisida esa umid qiladi.
+    """
+    w = get_warranty(name)
+    if w:
+        return f"♻️ <b>{w}</b>"
+    if _WARRANTY_NONE_RE.search(str(name or "")):
+        return "⛔️ <b>Kafolatsiz</b> <i>(Refill yo'q)</i>"
+    return "❔ <b>Kafolat ko'rsatilmagan</b>"
 
 
 def fancy(text: str) -> str:
@@ -2440,9 +2730,35 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
                 f"\n\n<b>Minimal buyurtma</b>\n"
                 f"{fmt_uzs(min_q)} ta = <b>{fmt_uzs(min_total)} so'm</b>"
             )
+    # ---- KAFOLAT VA TEZLIK ----
+    # Panel bu ma'lumotlarni ALOHIDA bermaydi — faqat nom ichida yozilgan.
+    # Shuning uchun nomdan ajratamiz va mijozga aniq ko'rsatamiz: mijoz
+    # "kafolat bormi? qancha?" deb so'ramasin.
+    _raw_name = str(srv.get("name", ""))
+    warranty = warranty_line(_raw_name)
+    speed_txt = speed_line(_raw_name, raw_rate, min_q)
+    start_txt = get_start_time(_raw_name)
+    info_rows = []
+    if speed_txt:
+        info_rows.append(f"<b>Tezlik</b> {speed_txt}")
+    if start_txt:
+        info_rows.append(f"<b>Boshlanish</b> 🔜 {start_txt}")
+    if warranty:
+        info_rows.append(f"<b>Kafolat</b> {warranty}")
+    info_block = ("\n".join(info_rows) + "\n\n") if info_rows else ""
+
+    # Refill (qayta tiklash) faqat kafolat bo'lsa mantiqiy
+    refill_hint = ""
+    if get_warranty_days(_raw_name) > 0:
+        refill_hint = (
+            "♻️ <i>Kafolat muddatida obunachi tushsa —\n"
+            "«Buyurtmalarim» → Refill orqali bepul tiklanadi.</i>\n\n"
+        )
+
     await callback.message.answer(
         f"<b>{esc(uz_name)}</b>\n"
         f"{DIVIDER}\n\n"
+        f"{info_block}"
         f"{price_line}\n\n"
         f"<b>Minimal</b> <code>{min_q}</code>\n"
         f"<b>Maksimal</b> <code>{max_q}</code>\n\n"
@@ -2450,25 +2766,26 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         # bermaydi. Avval bu yerda "0-1 soat" va "10K-100K / kun" deb
         # yozilgan edi — bu to'qima raqamlar edi va mijozni aldardi:
         # arzon xizmat aslida 24 soatdan keyin ham boshlanishi mumkin.
-        # Endi faqat panelda HAQIQATAN bor ma'lumot ko'rsatiladi.
+        # Endi faqat nomda HAQIQATAN yozilgan ma'lumot ko'rsatiladi.
         f"{DIVIDER_SM}\n"
+        f"{refill_hint}"
         "<b>1-QADAM</b>\n"
         "Miqdorni yozing:\n"
         f"<code>{min_q}</code> – <code>{max_q}</code>\n\n"
-        "<i>Boshlanish vaqti xizmatga qarab farq qiladi.\n"
+        "<i>Tezlik va kafolat panel ma'lumotidan olingan.\n"
         "Buyurtma holatini «Buyurtmalarim» da kuzatib boring.</i>"
         + (
             # Instagram uchun panel talabini OLDINDAN aytamiz.
             "\n\n"
             f"{DIVIDER_SM}\n"
             "<b>⚠️ Instagram uchun</b>\n"
-            "1) Profil → ☰ → <i>Settings and activity</i>\n"
-            "→ pastga → <i>More info and support</i>\n"
-            "→ <b>Account Status</b> — cheklovni tekshiring\n"
-            "2) Edit profile → <i>Profile display</i> →\n"
-            "<i>Display category label</i> — <b>OFF</b>\n\n"
-            "Bajarilmasa buyurtma bekor/qisman\n"
-            "bajarilishi mumkin."
+            "1) <b>Flag for review</b> sozlamasini o'chiring:\n"
+            "   Profil → ☰ → <i>Follow and invite friends</i>\n"
+            "   → <b>Flag for review</b> → <b>OFF</b>\n"
+            "2) <i>Account Status</i> — cheklov yo'qligini\n"
+            "   tekshiring (o'chiriladigan tugma yo'q)\n\n"
+            "1-band bajarilmasa — obunachilar soni\n"
+            "oshmaydi va buyurtma qotib qoladi."
             if is_instagram_service(uz_name)
             else ""
         ),
@@ -2968,33 +3285,36 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "Arzon / kafolatsiz xizmatlar tiklanmaydi.\n\n"
         "<b>4️⃣ Buyurtma bekor bo'lsa?</b>\n"
         "Pul avtomatik balansingizga qaytadi.\n\n"
-        "<b>5️⃣ Instagram: 2 ta majburiy sozlama</b>\n"
-        "Instagram obuna xizmatlari uchun.\n\n"
-        "<b>A) Account Status — cheklovni tekshirish</b>\n"
+        "<b>5️⃣ Instagram: «Flag for review» sozlamasi</b>\n"
+        "Bu — panel aytgan «bayroq». Yoqilgan bo'lsa,\n"
+        "kelgan obunachilar «Flagged for review»\n"
+        "navbatiga tushadi va profilingizdagi\n"
+        "<b>SON oshmaydi</b>.\n\n"
+        "<b>A) Uni o'chirish (ASOSIY)</b>\n"
         "1. Profil → yuqori o'ng <b>☰</b>\n"
+        "2. <b>Follow and invite friends</b>\n"
+        "   <i>(«Obuna bo'lish va taklif qilish»)</i>\n"
+        "3. <b>Flag for review</b> → <b>OFF</b>\n\n"
+        "<i>Topa olmasangiz: Sozlamalar → qidiruvga\n"
+        "<b>flag</b> yoki <b>review</b> deb yozing.\n"
+        "Faqat telefonda bor — kompyuterda YO'Q.\n"
+        "Ko'rinmasa — Instagram uni hali\n"
+        "akkauntingizga bermagan. Bu sizning\n"
+        "xatoingiz emas, boshqa sozlama kerak emas.</i>\n\n"
+        "<b>B) Hisob holati (qo'shimcha tekshiruv)</b>\n"
+        "1. Profil → ☰\n"
         "2. <b>Settings and activity</b>\n"
         "3. <b>Accounts Centre EMAS!</b>\n"
-        "   <i>(bu boshqa bo'lim — Meta</i>\n"
-        "   <i>sozlamalari, Instagram emas)</i>\n"
+        "   <i>(bu Meta sozlamalari)</i>\n"
         "4. Pastga suring →\n"
         "   <b>More info and support</b>\n"
-        "5. <b>Account Status</b>\n"
-        "6. <b>Can your content be recommended?</b>\n"
-        "7. <b>Features you can't use</b>\n\n"
-        "<i>Topa olmasangiz — sozlamalar ichidagi\n"
-        "qidiruvga <b>Account Status</b> deb yozing.\n"
-        "Bu eng tez va ishonchli yo'l.</i>\n\n"
-        "<i>Bu yerda ogohlantirish/cheklov bo'lsa —\n"
-        "yangi obunachilar darhol tushib ketadi.\n"
-        "Avval cheklovni hal qiling.</i>\n\n"
-        "<b>B) Kategoriya yorlig'ini yashirish</b>\n"
-        "1. Profil → <b>Edit profile</b>\n"
-        "2. <b>Profile display</b> bo'limi\n"
-        "3. <b>Display category label</b> → <b>OFF</b>\n"
-        "4. <b>Done</b> (yoki ✓)\n\n"
-        "<i>Faqat professional (Business/Creator)\n"
-        "akkauntlarda bor. Personal akkauntda\n"
-        "bu qadam kerak emas.</i>\n\n"
+        "5. <b>Account Status</b>\n\n"
+        "<i>Bu sahifada o'chiriladigan tugma YO'Q —\n"
+        "u faqat natijani ko'rsatadi:\n"
+        "✅ «Your account meets all our guidelines»\n"
+        "— hammasi joyida.\n"
+        "⚠️ Sariq/qizil ogohlantirish bo'lsa —\n"
+        "avval o'sha cheklovni hal qiling.</i>\n\n"
         f"{DIVIDER_SM}\n"
         "<i>Bepul xizmatlar ham bor —\n"
         "«Tekin nakrutka» tugmasini bosing.</i>",
