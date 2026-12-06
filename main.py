@@ -1389,8 +1389,11 @@ INSTAGRAM_NOTICE = (
     "profilingizdagi SON oshmaydi.\n\n"
     "1. Profil → yuqori o'ng <b>☰</b>\n"
     "2. <b>Follow and invite friends</b>\n"
-    "   <i>(«Obuna bo'lish va taklif qilish»)</i>\n"
-    "3. <b>Flag for review</b> — <b>OFF</b>\n\n"
+    "   <i>(uz: «Obuna bo'lish va taklif qilish»)</i>\n"
+    "   <i>(ru: «Подписки и приглашения»)</i>\n"
+    "3. <b>Flag for review</b> — <b>OFF</b>\n"
+    "   <i>(ru: «Пометить для проверки» —\n"
+    "   o'chiring, kulrang bo'lsin)</i>\n\n"
     "<i>Topa olmasangiz: Sozlamalar → qidiruvga\n"
     "<b>flag</b> yoki <b>review</b> deb yozing.</i>\n"
     "<i>Faqat telefonda bor — kompyuterda YO'Q.</i>\n"
@@ -1400,7 +1403,9 @@ INSTAGRAM_NOTICE = (
     "Sozlamani o'chirish YETMAYDI — avval\n"
     "yuborilganlar navbatda qolgan bo'ladi.\n\n"
     "1. Profil → <b>Followers</b>\n"
+    "   <i>(ru: «Подписчики»)</i>\n"
     "2. <b>«Flagged for review»</b> yozuvini bosing\n"
+    "   <i>(ru: «Помечены для проверки»)</i>\n"
     "3. <b>«Approve all»</b> / <b>«Hammasini tasdiqlash»</b>\n"
     "   <i>(tugma nomi boshqacha bo'lsa:\n"
     "   «Confirm» yoki «Not spam or irrelevant»)</i>\n\n"
@@ -1581,48 +1586,6 @@ def get_explicit_speed(name: str) -> str:
     return ""
 
 
-def get_speed_per_day(name: str) -> float:
-    """Nomda ANIQ yozilgan kunlik tezlikni SON sifatida qaytaradi.
-
-    "10K/D" -> 10000.0, "1M/D" -> 1000000.0, "200K/kun" -> 200000.0.
-    Nomda yozilmagan bo'lsa 0.0 (taxmin qilmaymiz).
-    """
-    n = str(name or "")
-    m = _EXPLICIT_RANGE_RE.search(n)
-    if m:
-        # Oraliqda ehtiyotkorlik uchun ENG KICHIGINI olamiz.
-        lo, unit_l, _hi, unit_hi = m.groups()
-        unit = unit_l or unit_hi or "K"
-        mult = {"K": 1000.0, "M": 1000000.0}.get(unit.upper(), 1.0)
-        return float(lo.replace(",", ".")) * mult
-    m = _EXPLICIT_SPEED_RE.search(n)
-    if m:
-        val, unit = m.groups()
-        mult = {"K": 1000.0, "M": 1000000.0}.get(unit.upper(), 1.0)
-        return float(val) * mult
-    return 0.0
-
-
-def eta_line(name: str, qty: int) -> str:
-    """Aniq tezlik bo'lsa — buyurtma qancha vaqtda tugashini hisoblaydi.
-
-    Faqat panel nomida tezlik YOZILGAN bo'lsa ishlaydi. Aks holda bo'sh —
-    chunki taxmin qilib "1 kun" deb yozish mijozni aldaydi.
-    """
-    per_day = get_speed_per_day(name)
-    if per_day <= 0 or qty <= 0:
-        return ""
-    days = qty / per_day
-    if days < 1:
-        hours = days * 24
-        if hours < 1:
-            return "<i>~1 soat ichida</i>"
-        return f"<i>~{hours:.0f} soat ichida</i>"
-    if days < 2:
-        return "<i>~1 kunda</i>"
-    return f"<i>~{days:.0f} kunda</i>"
-
-
 def get_start_time(name: str) -> str:
     """Nomda yozilgan boshlanish vaqtini oladi: 'Instant' -> 'darhol'."""
     low = str(name or "").lower()
@@ -1649,14 +1612,23 @@ def get_speed(name: str) -> tuple[str, str, str]:
 
 
 def speed_line(name: str, rate: float = 0, min_q: int = 0) -> str:
-    """Mijozga ko'rsatiladigan TEZLIK qatori.
+    """Mijozga ko'rsatiladigan TEZLIK qatori — FAQAT panel yozgani.
 
-    Ustuvorlik:
-      1) Nomda ANIQ yozilgan tezlik ("10K/D") — eng ishonchli
-      2) Nomdagi sifat so'zi ("TEZKOR", "Juda tez")
-      3) Nomda hech narsa yo'q -> NARX bo'yicha ehtiyotkor baho
-         (panelda tezlik maydoni YO'Q; arzon xizmat sekin bo'ladi —
-         bu kuzatilgan qonuniyat, taxmin ekanini ochiq yozamiz)
+    Manba faqat IKKITA, ikkisi ham panelning O'Z yozuvi:
+      1) Nomda aniq raqam: "10K/D", "200K/kun"  -> "10K / kun"
+      2) Nomda sifat so'zi: "TEZKOR", "Juda tez" -> "Tezkor"
+
+    NARX BO'YICHA TEZLIK TAXMIN QILINMAYDI. Avval bu yerda
+    "arzon = sekin" qoidasi bilan `🐢 Sekin` / `⚡️ Tezroq` yozilardi.
+    Bu to'qima ma'lumot edi:
+      • panel tezlik maydonini umuman bermaydi;
+      • #531 (3 900) va #476 (9 000) ning haqiqiy tezligi bir xil
+        bo'lishi mumkin — narx buni isbotlamaydi;
+      • mijoz "⚡️ Tezroq" ni o'qib buyurtma qilsa, 10 kun kutib
+        qolsa — bu botning yolg'oni bo'lardi.
+    Nomda tezlik haqida hech narsa yozilmagan bo'lsa — BO'SH qaytadi
+    va ekranda umuman ko'rsatilmaydi. Ko'rsatmaslik noto'g'ri raqam
+    ko'rsatishdan yaxshiroq.
     """
     expl = get_explicit_speed(name)
     if expl:
@@ -1664,17 +1636,7 @@ def speed_line(name: str, rate: float = 0, min_q: int = 0) -> str:
     level, label, emoji = get_speed(name)
     if level:
         return f"{emoji} <b>{label}</b>"
-    try:
-        r = float(rate or 0)
-    except (TypeError, ValueError):
-        r = 0.0
-    if r <= 0:
-        return ""
-    if r < 8000:
-        return "🐢 <b>Sekin</b> <i>(arzon xizmat)</i>"
-    if r < 16000:
-        return "🔄 <b>O'rtacha</b>"
-    return "⚡️ <b>Tezroq</b>"
+    return ""
 
 
 def warranty_line(name: str) -> str:
@@ -2789,8 +2751,17 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         "<b>1-QADAM</b>\n"
         "Miqdorni yozing:\n"
         f"<code>{min_q}</code> – <code>{max_q}</code>\n\n"
-        "<i>Tezlik va kafolat panel ma'lumotidan olingan.\n"
-        "Buyurtma holatini «Buyurtmalarim» da kuzatib boring.</i>"
+        # Tezlik haqida yozuv SHARTGA bog'liq: panel tezlik bermasa,
+        # "tezlik panel ma'lumotidan" deyish yolg'on bo'lardi.
+        + (
+            "<i>Tezlik va kafolat — panel yozgan ma'lumotdan.</i>"
+            if speed_txt
+            else
+            "<i>Panel bu xizmat uchun tezlik ma'lumotini\n"
+            "bermaydi — shuning uchun tezlik ko'rsatilmadi.\n"
+            "Aniq vaqtni va'da qilmaymiz.</i>"
+        )
+        + "\n<i>Buyurtma holatini «Buyurtmalarim» da kuzatib boring.</i>"
         + (
             # Instagram uchun panel talabini OLDINDAN aytamiz.
             "\n\n"
@@ -3314,8 +3285,14 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "<b>A) Uni o'chirish (ASOSIY)</b>\n"
         "1. Profil → yuqori o'ng <b>☰</b>\n"
         "2. <b>Follow and invite friends</b>\n"
-        "   <i>(«Obuna bo'lish va taklif qilish»)</i>\n"
-        "3. <b>Flag for review</b> → <b>OFF</b>\n\n"
+        "   <i>(uz: «Obuna bo'lish va taklif qilish»)</i>\n"
+        "   <i>(ru: «Подписки и приглашения»)</i>\n"
+        "3. <b>Flag for review</b> → <b>OFF</b>\n"
+        "   <i>(ru: «Пометить для проверки» —\n"
+        "   kulrang bo'lishi kerak)</i>\n\n"
+        "<i>Sozlamalar qaysi tilda bo'lsa,\n"
+        "o'sha tildagi nomni izlang. Ichidagi\n"
+        "matn ham mos bo'ladi.</i>\n\n"
         "<i>Topa olmasangiz: Sozlamalar → qidiruvga\n"
         "<b>flag</b> yoki <b>review</b> deb yozing.\n"
         "Faqat telefonda bor — kompyuterda YO'Q.\n"
@@ -3326,7 +3303,9 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "Sozlamani o'chirish YETMAYDI —\n"
         "avval yuborilganlar navbatda QOLADI.\n\n"
         "1. Profil → <b>Followers</b>\n"
+        "   <i>(ru: «Подписчики»)</i>\n"
         "2. <b>«Flagged for review»</b> yozuvini bosing\n"
+        "   <i>(ru: «Помечены для проверки»)</i>\n"
         "3. <b>«Approve all»</b>\n"
         "   <i>(«Hammasini tasdiqlash»)</i>\n"
         "   <i>Tugma boshqacha bo'lsa:\n"
