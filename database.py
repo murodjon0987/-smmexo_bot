@@ -521,12 +521,17 @@ async def update_order_status(jap_order_id: int, status: str) -> None:
 
 
 async def get_order(jap_order_id: int) -> dict | None:
-    """Buyurtma egasini aniqlash uchun (begona buyurtmaga tegmaslik)."""
+    """Buyurtma to'liq yozuvi (egalik tekshiruvi + admin ko'rigi uchun).
+
+    DIQQAT: avval faqat `user_id, uzs_paid, status` olinardi. Shu sababli
+    admin `/order` buyrug'i xizmat nomini va miqdorni KO'RSATOLMASDI
+    ("Xizmat" bo'sh, "Miqdor None ta"). Endi butun qator qaytadi.
+    """
     if USE_PG:
         pool = await _get_pool()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
-                "SELECT user_id, uzs_paid, status FROM orders WHERE jap_order_id = $1",
+                "SELECT * FROM orders WHERE jap_order_id = $1",
                 jap_order_id,
             )
         return dict(row) if row else None
@@ -534,7 +539,7 @@ async def get_order(jap_order_id: int) -> dict | None:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute(
-            "SELECT user_id, uzs_paid, status FROM orders WHERE jap_order_id = ?",
+            "SELECT * FROM orders WHERE jap_order_id = ?",
             (jap_order_id,),
         ) as cur:
             row = await cur.fetchone()

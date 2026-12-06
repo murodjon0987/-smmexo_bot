@@ -2808,16 +2808,31 @@ async def btn_my_orders(message: types.Message, state: FSMContext):
 
 
 def _status_label(status) -> str:
-    """Ichki status -> mijozga tushunarli o'zbekcha ko'rinish (bitta emoji)."""
-    s = str(status or "pending").lower()
+    """Ichki status -> mijozga tushunarli o'zbekcha ko'rinish (bitta emoji).
+
+    Panel statusni turli ko'rinishda yuboradi: `in progress`, `inprogress`,
+    `in_progress`, `active`. Hammasi bitta ma'noni bildiradi — avval
+    noma'lum status `ℹ️ inprogress` bo'lib chiqardi.
+    """
+    s = str(status or "pending").strip().lower().replace("_", " ")
+    s = " ".join(s.split())  # "in  progress" -> "in progress"
     return {
         "pending": "⏳ Kutilmoqda",
+        "waiting": "⏳ Kutilmoqda",
+        "queued": "⏳ Navbatda",
         "in progress": "🔄 Bajarilmoqda",
+        "inprogress": "🔄 Bajarilmoqda",
         "processing": "🔄 Bajarilmoqda",
+        "active": "🔄 Bajarilmoqda",
         "completed": "✅ Bajarildi",
+        "complete": "✅ Bajarildi",
+        "done": "✅ Bajarildi",
         "partial": "⚠️ Qisman bajarildi",
         "canceled": "↩️ Bekor qilindi",
+        "cancelled": "↩️ Bekor qilindi",
         "refunded": "↩️ Pul qaytarildi",
+        "fail": "❌ Xatolik",
+        "failed": "❌ Xatolik",
     }.get(s, f"ℹ️ {s}")
 
 
@@ -2849,7 +2864,7 @@ async def cb_status_check(callback: types.CallbackQuery):
             continue
         try:
             st = await jap_api.get_order_status(oid)
-            live = str(st.get("status", "")).lower()
+            live = _panel_status(st)
             checked += 1
             # TARTIB MUHIM: pulni AVVAL qaytaramiz. `refund_order_once`
             # status 'pending' bo'lishini talab qiladi; agar oldin status
@@ -2860,9 +2875,19 @@ async def cb_status_check(callback: types.CallbackQuery):
                 await db.refund_order_once(oid, user_id, int(o["uzs_paid"] or 0))
             if live and live != local:
                 await db.update_order_status(oid, live)
+            # Mijozga ENG MUHIM raqam: qancha yetkazildi.
+            prog = ""
+            try:
+                q = int(st.get("quantity") or o.get("quantity") or 0)
+                rem = int(st.get("remains"))
+                if q and rem is not None:
+                    done = max(0, q - rem)
+                    prog = f"\n<i>{done} / {q} ta yetkazildi</i>"
+            except (TypeError, ValueError):
+                prog = ""
             lines.append(
                 f"<code>#{oid}</code> · {esc(str(o['service_name'])[:22])}\n"
-                f"{_status_label(live or local)}"
+                f"{_status_label(live or local)}{prog}"
             )
         except Exception as e:
             logger.warning(f"stchk: #{oid} holat so'rovi xato: {e}")
@@ -3691,9 +3716,12 @@ async def cmd_order(message: types.Message):
     """Admin: buyurtmaning HAQIQIY holatini panelda tekshirish.
 
     Ishlatish: /order 44033
-    Nega kerak: mijoz "1 soat bo'ldi, obunachi tushmadi" desa — admin
-    panelning haqiqiy javobini (status, start_count, remains) ko'radi
-    va taxmin qilmasdan javob beradi.
+
+    MUHIM: avval bu buyruq "Xizmat"ni bo'sh, "Miqdor"ni `None ta` deb
+    ko'rsatardi — `db.get_order()` faqat 3 ta ustun qaytarardi. Endi
+    to'liq ma'lumot + panelning HAQIQIY yetkazilgan soni ko'rsatiladi:
+
+        Qolgan 1982  ->  demak 2000 tadan 18 tasi yetkazilgan.
     """
     if message.from_user.id not in config.ADMIN_IDS:
         return
@@ -3709,14 +3737,17 @@ async def cmd_order(message: types.Message):
     local = await db.get_order(oid)
     lines = [f"<b>🔎 {fancy('BUYURTMA TEKSHIRUVI')}</b>\n{DIVIDER}\n"]
     if local:
+        qty_db = int(local.get("quantity") or 0)
+        paid = int(local.get("uzs_paid") or 0)
         lines.append(
             f"<b>👤 Egasi</b> <code>{local['user_id']}</code>\n"
-            f"<b>📦 Xizmat</b> {esc(str(local.get('service_name', ''))[:40])}\n"
-            f"<b>🔢 Miqdor</b> {local.get('quantity')} ta\n"
-            f"<b>💳 To'lov</b> {fmt_price(int(local.get('uzs_paid') or 0))}\n"
+            f"<b>📦 Xizmat</b> {esc(str(local.get('service_name') or '—')[:40])}\n"
+            f"<b>🔢 Miqdor</b> {qty_db} ta\n"
+            f"<b>💳 To'lov</b> {fmt_price(paid)}\n"
             f"<b>🗄 DB holati</b> {_status_label(local.get('status'))}"
         )
     else:
+        qty_db, paid = 0, 0
         lines.append("<i>Bu buyurtma bizning bazada yo'q.</i>")
     try:
         st = await jap_api.get_order_status(oid)
@@ -3725,19 +3756,76 @@ async def cmd_order(message: types.Message):
         elif st.get("error"):
             lines.append(f"\n<b>❌ Panel xatosi</b> <code>{esc(st['error'])}</code>")
         else:
-            live = str(st.get("status", "")).lower()
+            # Panel turli panellarda statusni turli nom bilan beradi.
+            live = ""
+            for k in ("status", "order_status", "status_name"):
+                if st.get(k):
+                    live = str(st[k]).strip().lower()
+                    break
+            # Miqdor: panel bermasa — DB'dan olamiz (avval `—` chiqardi).
+            try:
+                qty = int(st.get("quantity") or qty_db or 0)
+            except (TypeError, ValueError):
+                qty = qty_db
+            try:
+                remains = int(st.get("remains"))
+            except (TypeError, ValueError):
+                remains = None
+            try:
+                started_cnt = int(st.get("start_count"))
+            except (TypeError, ValueError):
+                started_cnt = None
+
+            lines.append(f"\n<b>🌐 Panel holati</b> {_status_label(live)}")
+            # ENG MUHIM RAQAM: qancha yetkazildi.
+            if remains is not None and qty:
+                done = max(0, qty - remains)
+                pct = (done * 100.0 / qty) if qty else 0.0
+                lines.append(
+                    f"<b>✅ Yetkazildi</b> {done} / {qty} ta "
+                    f"({pct:.1f}%)\n"
+                    f"<b>📊 Qolgan</b> {remains} ta"
+                )
+                if done == 0:
+                    lines.append(
+                        "<i>⚠️ Panel hali BITTA ham yetkazmagan — "
+                        "buyurtma navbatda turibdi.</i>"
+                    )
+            else:
+                lines.append(f"<b>📊 Qolgan</b> {st.get('remains', '—')} ta")
+            if started_cnt is not None:
+                lines.append(
+                    f"<b>▶️ Boshlashdagi obunachi</b> {started_cnt} "
+                    "<i>(buyurtmadan oldingi son)</i>"
+                )
+            # Qancha vaqt o'tgani — "2 soat bo'ldi" degan shikoyatga javob.
+            if local and local.get("created_at"):
+                mins = max(0, int((time.time() - int(local["created_at"])) / 60))
+                h, m = divmod(mins, 60)
+                elapsed = (f"{h} soat {m} daqiqa" if h else f"{m} daqiqa")
+                lines.append(f"<b>⏱ O'tgan vaqt</b> {elapsed}")
+            charge = st.get("charge")
+            if charge is not None:
+                lines.append(f"<b>💰 Panel tannarxi</b> {charge}")
+                try:
+                    cost = float(charge)
+                    if paid and cost > 0:
+                        lines.append(
+                            f"<b>📈 Sof foyda</b> {fmt_price(int(paid - cost))}"
+                        )
+                except (TypeError, ValueError):
+                    pass
+            # Panel "in progress" bo'lsa, DB'ni ham yangilaymiz —
+            # mijoz "Buyurtmalarim"da haqiqiy holatni ko'rsin.
             if live and local and live != str(local.get("status")):
                 await db.update_order_status(oid, live)
-            lines.append(
-                f"\n<b>🌐 Panel holati</b> {_status_label(live)}\n"
-                f"<b>▶️ Boshlangan</b> {st.get('start_count', '—')}\n"
-                f"<b>📊 Qolgan</b> {st.get('remains', '—')}\n"
-                f"<b>🔢 Miqdor</b> {st.get('quantity', '—')}\n"
-                f"<b>💰 Narx</b> {st.get('charge', '—')}"
-            )
+                lines.append(
+                    f"\n<i>DB holati «{_status_label(live)}» ga yangilandi.</i>"
+                )
     except Exception as e:
         lines.append(f"\n<b>❌ Panelga ulanib bo'lmadi</b>\n<code>{esc(e)}</code>")
     await message.answer("\n".join(lines), parse_mode="HTML")
+
 
 
 @dp.message(Command("admin"))
@@ -4078,7 +4166,30 @@ async def process_rassilka(message: types.Message, state: FSMContext):
     )
 
 
-async def _watch_order_completion(jap_order_id: int, user_id: int, service_name: str, qty: int, uzs_paid: int = 0):
+def _panel_status(st: dict) -> str:
+    """Panel javobidan statusni o'qiydi — turli panellar turli maydon beradi.
+
+    Ba'zi panellar `status`, ba'zilari `order_status` / `status_name`
+    qaytaradi. Avval faqat `status` o'qilardi — boshqa nom bilan kelgan
+    panelda kuzatuvchi holatni umuman ko'rmasdi.
+    """
+    if not isinstance(st, dict):
+        return ""
+    for k in ("status", "order_status", "status_name"):
+        v = st.get(k)
+        if v is not None and str(v).strip():
+            return str(v).strip().lower()
+    return ""
+
+
+async def _watch_order_completion(
+    jap_order_id: int,
+    user_id: int,
+    service_name: str,
+    qty: int,
+    uzs_paid: int = 0,
+    sleep_sec: int = 60,
+):
     """Buyurtma JAP da tugaguncha kuzatib boradi.
 
     Xulq:
@@ -4091,13 +4202,14 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
     mijozga "holatni tekshira olmadik" xabari yuboriladi.
     """
     fail_streak = 0
+    started_notified = False
     for _ in range(360):  # max 6 soat (har 60 soniyada)
-        await asyncio.sleep(60)
+        await asyncio.sleep(sleep_sec)
         try:
             st = await jap_api.get_order_status(jap_order_id)
-            status = str(st.get("status", "")).lower()
+            status = _panel_status(st)
             fail_streak = 0
-            if status == "completed":
+            if status in ("completed", "complete", "done"):
                 await db.update_order_status(jap_order_id, "completed")
                 await bot.send_message(
                     user_id,
@@ -4130,7 +4242,7 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                     parse_mode="HTML",
                 )
                 return
-            if status in ("canceled", "refunded"):
+            if status in ("canceled", "cancelled", "refunded"):
                 # Atomik va bir martalik qaytarish: ikki marta pul tushmaydi
                 refunded = await db.refund_order_once(jap_order_id, user_id, uzs_paid)
                 if not refunded:
@@ -4153,6 +4265,35 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                 )
                 return
             # "pending" / "in progress" / "processing" — davom etamiz
+            # MUHIM: mijoz "hali urilmadida" deb so'raydi. Panel yetkazishni
+            # boshlaganda BIR MARTA xabar beramiz — mijoz kutish o'rniga
+            # aniq raqamni ko'radi.
+            if not started_notified and status in (
+                "in progress", "inprogress", "processing", "active"
+            ):
+                try:
+                    q_panel = int(st.get("quantity") or qty or 0)
+                    rem = int(st.get("remains"))
+                    done = max(0, q_panel - rem) if q_panel else 0
+                except (TypeError, ValueError):
+                    done, q_panel = 0, qty
+                if done > 0:
+                    started_notified = True
+                    try:
+                        await bot.send_message(
+                            user_id,
+                            f"<b>🚀 {fancy('BUYURTMA BOSHLANDI')}</b>\n"
+                            f"{DIVIDER}\n\n"
+                            f"<b>🆔 Buyurtma</b> <code>#{jap_order_id}</code>\n"
+                            f"<b>📦 Xizmat</b>\n{esc(service_name)}\n"
+                            f"<b>✅ Yetkazildi</b> {done} / {q_panel} ta\n\n"
+                            f"{DIVIDER_SM}\n"
+                            "<i>Jarayon davom etmoqda — tugagach\n"
+                            "yana xabar beramiz.</i>",
+                            parse_mode="HTML",
+                        )
+                    except Exception as e:
+                        logger.debug(f"#{jap_order_id} boshlanish xabari yuborilmadi: {e}")
             logger.debug(
                 f"#{jap_order_id} holat: {status or 'noma`lum'} (kuzatishda)"
             )
