@@ -643,6 +643,18 @@ def _btn(text: str, callback_data: str, style: str | None = None) -> InlineKeybo
     return InlineKeyboardButton(text=text, callback_data=callback_data)
 
 
+def _url_btn(text: str, url: str) -> InlineKeyboardButton:
+    """Havola tugmasi — katalogdagi tugmalar bilan bir xil rangda."""
+    global _STYLE_OK
+    if _STYLE_OK:
+        try:
+            return InlineKeyboardButton(text=text, url=url, style=BUTTON_STYLE)
+        except (TypeError, ValueError) as e:
+            _STYLE_OK = False
+            logger.warning(f"style qo'llab-quvvatlanmaydi: {e}")
+    return InlineKeyboardButton(text=text, url=url)
+
+
 def _detect_platform(text: str) -> str | None:
     text = text or ""
     for name, pattern in _PLATFORM_PATTERNS:
@@ -1064,7 +1076,7 @@ async def _check_sub(user_id: int) -> bool:
 def sub_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="Kanalga obuna bo'lish", url=SPONSOR_URL)],
+            [_url_btn("Kanalga obuna bo'lish", SPONSOR_URL)],
             [_btn("Obunani tekshirish", "check_sub")],
         ]
     )
@@ -2201,7 +2213,7 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
     await state.clear()
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📝 Adminga yozish", url="https://t.me/wenzone72")]
+            [_url_btn("📝 Adminga yozish", "https://t.me/wenzone72")]
         ]
     )
     await message.answer(
@@ -2441,7 +2453,7 @@ def _vnum_products_kb() -> InlineKeyboardMarkup:
 def _vnum_maintenance_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="📝 Adminga yozish", url="https://t.me/wenzone72")]
+            [_url_btn("📝 Adminga yozish", "https://t.me/wenzone72")]
         ]
     )
 
