@@ -1370,23 +1370,40 @@ DIVIDER_SM = "▸▸▸▸▸▸▸▸▸▸▸▸"
 #       ko'rinmasligi mumkin (Instagram o'zi "may not be available to
 #       you yet" deb yozgan)
 # Panel aynan shu sozlamani nazarda tutadi: yoqilgan bo'lsa, panel
-# yuborgan obunachilar "Flagged for review" navbatiga tushadi va
-# obunachi SONI oshmaydi — buyurtma "stuck" bo'lib qoladi.
+# yuborgan obunachilarning BIR QISMI "Flagged for review" navbatiga
+# tushadi — ular son ko'rsatkichiga qo'shilmaydi.
+#
+# HALOL ANIQLIK: avval bu yerda "son oshmaydi" deb qat'iy yozilgan edi,
+# bu NOTO'G'RI. Amalda ko'rinadi (mijoz #44033 da 18 ta o'sishni ko'rdi):
+#   • Instagram HAMMA obunachini bir xil baholamaydi — faqat shubhali
+#     profilni ushlaydi. Oddiy/real ko'rinadiganlar o'tib ketadi.
+#   • Shuning uchun son TO'LIQ to'xtamaydi — o'sish SEKINLASHADI va
+#     bir qismi navbatda qoladi.
+#   • Navbatda qolganlar 30 kunda avtomatik rad etiladi (yo'qoladi).
+# Ya'ni to'g'ri gap: "hech kim kelmaydi" EMAS, "kelganlarning bir qismi
+# yo'qoladi". Mijozga buni aytish kerak — aks holda u 18 ta o'sishni
+# ko'rib "bot yolg'on gapirdi" deb o'ylaydi.
 #
 # MUHIM: sozlama o'chirilgandan keyin ham NAVBATDA QOLGANLAR o'zi
-# qo'shilmaydi! Instagram Help Center aytadi: 30 kun ichida
-# tasdiqlanmasa "avtomatik rad etiladi". Ya'ni mijoz sozlamani
-# o'chirsa ham, son o'smaydi va u "baribir ishlamadi" deb o'ylaydi.
-# Shuning uchun 2-qadam sifatida navbatni TASDIQLASH ko'rsatiladi —
-# tasdiqlanganda son DARHOL oshadi.
+# qo'shilmaydi! "30 kun ichida tasdiqlanmasa avtomatik rad etiladi".
+# Shuning uchun 2-qadam sifatida navbatni TASDIQLASH ko'rsatiladi.
 INSTAGRAM_NOTICE = (
     "<b>⚠️ MUHIM — buyurtmadan OLDIN</b>\n"
     "Instagram obunachi buyurtmasi uchun:\n\n"
     "<b>🔴 1. «Flag for review» — OFF qiling</b>\n"
     "Panel aytgan «bayroq» — aynan shu sozlama.\n"
     "U yoqilgan bo'lsa, kelgan obunachilar\n"
-    "<b>«Flagged for review»</b> navbatiga tushadi va\n"
-    "profilingizdagi SON oshmaydi.\n\n"
+    "<b>«Flagged for review»</b> navbatiga tushadi.\n\n"
+    "<b>Nima bo'ladi (aniq):</b>\n"
+    "• Obunachilar <b>kelishda davom etadi</b>,\n"
+    "  lekin <b>navbatda</b> turadi;\n"
+    "• Son <b>to'liq to'xtamaydi</b> — Instagram\n"
+    "  hammasini bir xil baholamaydi. Bir qismi\n"
+    "  o'tadi, bir qismi ushlanadi;\n"
+    "• Navbatda qolganlar <b>30 kunda</b>\n"
+    "  avtomatik rad etiladi.\n"
+    "Ya'ni muammo «hech kim kelmaydi» emas —\n"
+    "<b>kelganlarning bir qismi yo'qoladi</b>.\n\n"
     "1. Profil → yuqori o'ng <b>☰</b>\n"
     "2. <b>Follow and invite friends</b>\n"
     "   <i>(uz: «Obuna bo'lish va taklif qilish»)</i>\n"
@@ -1415,7 +1432,7 @@ INSTAGRAM_NOTICE = (
     "<b>TUGMASI</b> muhim:\n\n"
     "✅ «Confirm» / «Подтвердить» bor\n"
     "   → bu <b>TASDIQLASH</b> papkasi\n"
-    "   → bosing, SON DARHOL oshadi.\n\n"
+    "   → bosing — navbatdagilar qo'shiladi.\n\n"
     "⛔️ Faqat «Delete» / «Удалить» (yoki\n"
     "   «Delete all») bor, «Confirm» YO'Q\n"
     "   → bu <b>O'CHIRISH</b> papkasi.\n"
@@ -1434,7 +1451,7 @@ INSTAGRAM_NOTICE = (
     "ular BITTA papka bo'ladi.</i>\n"
     "<i>Ko'rinmasa: «Follow requests» /\n"
     "«Запросы на подписку» bo'limini tekshiring.</i>\n\n"
-    "✅ Tasdiqlangan zahoti SON DARHOL oshadi.\n"
+    "✅ Tasdiqlanganlar soningizga qo'shiladi.\n"
     "<i>30 kun ichida tasdiqlamasangiz\n"
     "avtomatik rad etiladi — panel puli\n"
     "behuda ketadi.</i>\n\n"
@@ -2805,8 +2822,8 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
             "   BOSMANG, o'chirib yuboradi!</i>\n"
             "3) <i>Account Status</i> — tekshiruv\n"
             "   (o'chiriladigan tugma yo'q)\n\n"
-            "1-2 bajarilmasa — obunachilar soni\n"
-            "oshmaydi va buyurtma qotib qoladi."
+            "1-2 bajarilmasa — obunachilarning bir qismi\n"
+            "navbatda qolib, 30 kunda rad etiladi."
             if is_instagram_service(uz_name)
             else ""
         ),
@@ -3309,8 +3326,15 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "<b>5️⃣ Instagram: «Flag for review» sozlamasi</b>\n"
         "Bu — panel aytgan «bayroq». Yoqilgan bo'lsa,\n"
         "kelgan obunachilar «Flagged for review»\n"
-        "navbatiga tushadi va profilingizdagi\n"
-        "<b>SON oshmaydi</b>.\n\n"
+        "navbatiga tushadi.\n\n"
+        "<b>Nima bo'ladi (aniq):</b>\n"
+        "• Obunachilar <b>kelishda davom etadi</b>,\n"
+        "  lekin navbatda turadi;\n"
+        "• Son <b>to'liq to'xtamaydi</b> — bir qismi\n"
+        "  o'tadi, bir qismi ushlanadi;\n"
+        "• Navbatda qolganlar <b>30 kunda</b> rad etiladi.\n"
+        "Ya'ni «hech kim kelmaydi» emas —\n"
+        "<b>kelganlarning bir qismi yo'qoladi</b>.\n\n"
         "<b>A) Uni o'chirish (ASOSIY)</b>\n"
         "1. Profil → yuqori o'ng <b>☰</b>\n"
         "2. <b>Follow and invite friends</b>\n"
@@ -3357,7 +3381,7 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "«Потенциальный спам», «Помечены для\n"
         "проверки» - ba'zida BITTA papka.</i>\n\n"
         "<i>✅ «Потенциальный спам» da «Подтвердить»\n"
-        "bosilsa — SON DARHOL oshadi.\n"
+        "bosilsa — navbatdagilar qo'shiladi.\n"
         "30 kun ichida tasdiqlamasangiz\n"
         "avtomatik rad etiladi — pul behuda ketadi.</i>\n\n"
         "<b>C) Hisob holati (qo'shimcha tekshiruv)</b>\n"
