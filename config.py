@@ -12,6 +12,12 @@ BOT_USERNAME = os.getenv("BOT_USERNAME", "smmexo_bot").strip().lstrip("@")
 # akkauntga olib borib "Username not found" xatosi chiqadi.
 SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "smmexo_support").strip().lstrip("@")
 
+# Majburiy obuna kanali. Kanalni almashtirish uchun FAQAT shu qatorni
+# (yoki Render'dagi SPONSOR_CHANNEL env'ini) o'zgartiring — kodni tahrirlash
+# shart emas. Bot bu kanalga HECH NARSA yozmaydi, faqat a'zolikni tekshiradi.
+# Kanal nomi bo'sh bo'lsa — majburiy obuna butunlay o'chadi.
+SPONSOR_CHANNEL = os.getenv("SPONSOR_CHANNEL", "@smmexo_yangiliklari").strip()
+
 _raw_admins = os.getenv("ADMIN_IDS", "")
 ADMIN_IDS = {int(x.strip()) for x in _raw_admins.split(",") if x.strip().isdigit()}
 

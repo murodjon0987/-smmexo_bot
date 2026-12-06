@@ -1854,15 +1854,26 @@ async def _maint_block_cb(callback: types.CallbackQuery) -> None:
         await _maint_notify(callback.message, edit=True)
 
 
-SPONSOR_CHANNEL = "@my_shaxsiyolam"
-SPONSOR_URL = "https://t.me/my_shaxsiyolam"
+# Kanal config'dan olinadi (config.SPONSOR_CHANNEL). Kodda hardcode YO'Q —
+# kanal almashtirilsa faqat .env / Render Environment o'zgaradi.
+# Bo'sh bo'lsa majburiy obuna butunlay o'chadi (bot kanalsiz ishlaydi).
+# Bot bu kanalga HECH NARSA yozmaydi — faqat a'zolikni tekshiradi.
+SPONSOR_CHANNEL = config.SPONSOR_CHANNEL
+SPONSOR_URL = (
+    f"https://t.me/{SPONSOR_CHANNEL.lstrip('@')}" if SPONSOR_CHANNEL else ""
+)
 
 
 async def _check_sub(user_id: int) -> bool:
+    # Kanal sozlanmagan bo'lsa majburiy obuna yo'q — hamma o'tadi.
+    if not SPONSOR_CHANNEL:
+        return True
     try:
         member = await bot.get_chat_member(SPONSOR_CHANNEL, user_id)
         return member.status in ("member", "administrator", "creator")
     except Exception:
+        # Bot kanalda admin bo'lmasa yoki kanal topilmasa — mijozni
+        # to'sib qo'ymaymiz (aks holda bot butunlay ishlamay qoladi).
         return True
 
 
