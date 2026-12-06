@@ -110,6 +110,14 @@ async def check_db(tmp_path: str):
     print(f"[OK] get_pending_orders ({len(pending)} ta)")
 
 
+def _exp(rate, qty):
+    """Kutilgan narx — kod qiymatidan (MARKUP_PERCENT o'zgarsa test ham ergashadi)."""
+    import math as _math
+    import config as _c
+    return max(100, int(_math.ceil(float(rate) / 1000.0 * qty
+                                   * (1 + _c.MARKUP_PERCENT / 100.0) / 100.0) * 100))
+
+
 def check_import():
     import config
 
@@ -248,14 +256,16 @@ def check_pricing():
     Reels ko'rishlar "dollar" deb olinib 12 800 ga ko'payardi: 34 so'm
     o'rniga 435 200 so'm. Endi bunday bo'lmaydi.
     """
+    import math
+    import config
     import main
 
     # Butun katalog so'mda bo'lsa (median 13 000) — hech narsa ko'paymaydi
     main._CATALOG_CURRENCY = "UZS"
 
-    # 13 000 so'm (panel UZS) -> 70% ustama -> 22 100 so'm
+    # 13 000 so'm (panel UZS) -> MARKUP_PERCENT ustama
     p_uzs = main.calc_uzs_price(13000, 1000)
-    assert p_uzs == 22100, f"UZS narx xato: {p_uzs}"
+    assert p_uzs == _exp(13000, 1000), f"UZS narx xato: {p_uzs}"
 
     # ENG MUHIM: arzon xizmat ham so'mda qoladi (12 800 ga ko'paymaydi)
     p_cheap = main.calc_uzs_price(20, 1000)
@@ -264,9 +274,11 @@ def check_pricing():
     assert p_cheap2 < 1000, f"arzon xizmat shishdi: {p_cheap2}"
 
     # Faqat panel rostdan dollar bo'lsa ko'paytiriladi
-    # 0.90 USD -> 11 520 so'm -> 70% -> 19 600 so'm
+    # 0.90 USD -> 11 520 so'm -> MARKUP_PERCENT ustama
     p_usd = main.calc_uzs_price(0.90, 1000, currency="USD")
-    assert p_usd == 19600, f"USD narx xato: {p_usd}"
+    _usd_uzs = max(100, int(math.ceil(
+        0.90 * config.USD_TO_UZS * (1 + config.MARKUP_PERCENT / 100.0) / 100.0) * 100))
+    assert p_usd == _usd_uzs, f"USD narx xato: {p_usd} != {_usd_uzs}"
 
     # Katalog valyutasi median orqali aniqlanadi
     assert main.detect_catalog_currency(
@@ -316,7 +328,7 @@ def check_pricing():
     assert main.calc_uzs_price(13000, "abc") == 100
     assert main.calc_uzs_price(13000, 0) == 100
     # normal qty esa to'g'ri hisoblanadi
-    assert main.calc_uzs_price(13000, 1000) == 22100
+    assert main.calc_uzs_price(13000, 1000) == _exp(13000, 1000)
 
     # katalog `_srv_rate` ham xuddi shu qoidaga bo'ysunishi kerak:
     # aks holda katalog "BEPUL", detal esa 100 so'm ko'rsatadi.

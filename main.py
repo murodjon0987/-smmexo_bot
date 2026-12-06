@@ -463,6 +463,9 @@ def _norm_quotes(text: str) -> str:
 def _fix_group_typos(text: str) -> str:
     """Bo'lim nomidagi panel imlo xatolarini tuzatadi."""
     out = _norm_quotes(str(text or ""))
+    # Panel bo'lim nomiga ham tannarxini yozadi
+    # ("Butun umrlik obunachi 3.900 so'm yangi Baza") — olib tashlaymiz.
+    out = strip_price_from_name(out)
     for wrong, right in _TYPO_FIXES:
         out = out.replace(wrong, right).replace(wrong.lower(), right)
     out = " ".join(out.split())
@@ -999,16 +1002,75 @@ _TYPO_FIXES = [
 # Xizmat nomi uchun ruxsat etilgan belgilar (emoji butunlay olib tashlanadi)
 _SVC_KEEP_RE = re.compile(r"[^\w\s'’‘ʻ\-+./()&%|,:#№]", re.UNICODE)
 
+# Panel nomida YOZILGAN narxni topadi: "- 20 000.00 so'm", "20,000 soʻm",
+# "3 900 so'm", "12 000 sum". Panel ko'pincha xizmat nomiga o'z tannarxini
+# yozib qo'yadi; buni mijozga ko'rsatish MUMKIN EMAS — mijoz "20 000" deb
+# o'qib, ustiga ustama qo'shilganini sezmaydi va keyin "narx nega oshib
+# ketdi?" deb shikoyat qiladi (aynan shu holat yuz berdi).
+_SVC_PRICE_RE = re.compile(
+    r"""
+    (?:
+        \s*[-–—:|]\s*
+      | \s+
+    )?
+    (?:
+        \d{1,3}(?:[ \u00a0'.,]\d{3})+(?:[.,]\d{1,2})?
+      | \d+(?:[.,]\d{1,2})?
+    )
+    \s*
+    (?:so['’ʻ]?m|sum|soum|руб\.?|rub|uzs|сум|\$|₽)
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
 
-def clean_service_name(name: str) -> str:
+# Nom oxirida osilib qoladigan ajratgichlar
+_SVC_TRAIL_RE = re.compile(r"[\s\-–—:|•·]+$")
+
+
+def strip_price_from_name(name: str) -> str:
+    """Xizmat nomidan panel tannarxini olib tashlaydi.
+
+    "Instagram haqiqiy obunachi - 20 000.00 so'm" -> "Instagram haqiqiy obunachi"
+    "IG - Erkak Obunachilar - 45 000 so'm"        -> "IG - Erkak Obunachilar"
+    "BAG NAKRUTKA - 12 000 so'm"                  -> "BAG NAKRUTKA"
+
+    Narx FAQAT valyuta belgisi bilan birga olib tashlanadi — "1000 ta",
+    "(30 kun)", "5K/D" kabi muhim ma'lumotlarga tegmaydi.
+    """
+    text = str(name or "")
+    if not text:
+        return text
+    prev = None
+    # Bir necha marta: "IG - 45 000 so'm (chegirma - 5 000 so'm)"
+    while prev != text:
+        prev = text
+        text = _SVC_PRICE_RE.sub(" ", text)
+    text = " ".join(text.split())
+    text = _SVC_TRAIL_RE.sub("", text)
+    text = re.sub(r"\(\s*\)|\[\s*\]", "", text)
+    text = re.sub(r"\s*([,.:;])\s*(?=[,.:;]|$)", "", text)
+    text = re.sub(r"\s{2,}", " ", text).strip(" -–—:|,.;")
+    return text
+
+
+def clean_service_name(name: str, with_emoji: bool = True) -> str:
     """Panel nomini premium, toza ko'rinishga keltiradi.
 
-    Panel nomlari emoji bilan to'ldirilgan bo'ladi, masalan
-    "😱Ig eng arzon obunachilari🤩" yoki "⚡️⚡️😱TEZKOR Obunachi…".
-    Ularni olib tashlab, o'qish oson va tartibli nom qoldiramiz.
+    MUHIM: panel ko'pincha xizmat nomiga O'Z TANNARXINI yozadi
+    ("- 20 000.00 so'm"). Bu mijozga ko'rsatilsa, u 20 000 deb o'qib,
+    ustiga ustama qo'shilganini sezmaydi — keyin "narx nega oshib
+    ketdi?" degan shikoyat keladi. Shuning uchun narx nomdan olib
+    tashlanadi.
+
+    Panel nomlari emoji bilan to'ldirilgan bo'ladi
+    ("😱Ig eng arzon obunachilari🤩"). Eski emojilar olib tashlanadi va
+    xizmat turiga mos BITTA toza emoji qo'yiladi (premium ko'rinish).
     """
     text = translate_service_name(str(name or ""))
     text = _norm_quotes(text)
+    # 1) Avval NARXni olib tashlaymiz (emoji tozalashdan oldin — narx
+    #    atrofidagi emoji ham birga ketsin).
+    text = strip_price_from_name(text)
     for wrong, right in _TYPO_FIXES:
         text = text.replace(wrong, right)
     text = _SVC_KEEP_RE.sub(" ", text)
@@ -1031,7 +1093,70 @@ def clean_service_name(name: str) -> str:
     text = re.sub(r"\b(\w+)lar\s+\1\b", r"\1lar", text, flags=re.I)
     if not text:
         return "Xizmat"
-    return text[:1].upper() + text[1:]
+    text = text[:1].upper() + text[1:]
+    if with_emoji:
+        # Har bir elementda BITTA emoji bo'lishi shart (dizayn talabi):
+        # turi aniqlanmasa ham zaxira emoji qo'yiladi.
+        mark = service_emoji(text) or _SERVICE_EMOJI_FALLBACK
+        if mark:
+            return f"{mark} {text}"
+    return text
+
+
+# Xizmat turi -> yagona emoji. Kalit so'z bo'yicha aniqlanadi.
+# Tartib muhim: aniqroq (komment, story) turlar oldin turadi.
+_SERVICE_EMOJI_RULES = [
+    (("koment", "comment", "izoh"), "💬"),
+    (("reaksiya", "reaction"), "❤️"),
+    (("save", "saqlab"), "🔖"),
+    (("share", "ulash", "repost", "tarqat"), "🔁"),
+    (("story",), "📖"),
+    (("jonli", "live", "efir"), "🔴"),
+    (("premium", "star", "yulduz"), "⭐"),
+    (("target",), "🎯"),
+    (("so'rovnoma", "sorovnoma", "poll"), "📊"),
+    (("random", "tasodifiy"), "🎲"),
+    (("gift", "hady", "sovg"), "🎁"),
+    (("boost", "voz", "start"), "🚀"),
+    (("obunachi", "follow", "subscriber", "member", "a'zo", "azo", "baza"), "👤"),
+    (("like", "layk", "yoqtir"), "👍"),
+    (("ko'rish", "korish", "prosmotr", "prasmotor", "view"), "👁"),
+    (("nakrutka", "tekin", "bepul", "free"), "🎉"),
+    (("shikoyat", "spam", "firibgar", "zo'ravon", "pornograf", "giyohvand",
+      "noqonuniy", "zararli", "taqlid"), "🚫"),
+    # Telegram reaksiya "sovg'a"lari — aniq nomlar bo'yicha
+    (("lentali yurak", "gulli yurak"), "💝"),
+    (("ayiqcha", "ayiq"), "🧸"),
+    (("atirgul", "rose", "guldasta", "gul"), "🌹"),
+    (("tort", "tug'ilgan kun"), "🎂"),
+    (("raketa",), "🚀"),
+    (("kubok",), "🏆"),
+    (("uzuk", "ring"), "💍"),
+    (("olmos", "diamond"), "💎"),
+    (("archa", "yangi yil"), "🎄"),
+    (("quyon",), "🐰"),
+    (("masqaraboz", "kloun"), "🤡"),
+    (("do'kon", "lice", "akkaunt"), "🛍"),
+]
+
+
+def service_emoji(text: str) -> str:
+    """Xizmat nomiga mos BITTA emoji qaytaradi (topilmasa — bo'sh)."""
+    low = (text or "").lower()
+    for keys, mark in _SERVICE_EMOJI_RULES:
+        if any(k in low for k in keys):
+            return mark
+    return ""
+
+
+# Zaxira: turi aniqlanmagan nomlar uchun ham emoji bo'lishi shart
+# (har bir elementda bittadan emoji — dizayn talabi).
+_SERVICE_EMOJI_FALLBACK = "✨"
+
+
+def clean_service_name_plain(name: str) -> str:
+    """Emoji'siz variant (matn ichida, tugma ichida ishlatish uchun)."""
+    return clean_service_name(name, with_emoji=False)
 
 
 def detect_panel_currency(rate_per_1000: float) -> str:
@@ -2177,9 +2302,23 @@ async def cb_group(callback: types.CallbackQuery):
     for s in chunk:
         sid = int(s.get("service", 0))
         name = clean_service_name(str(s.get("name", "Xizmat")))
-        price = calc_uzs_price(_srv_rate(s), 1000)
-        price_txt = "BEPUL" if price == 0 else f"{fmt_uzs(price)} so'm"
-        label = f"{price_txt} · {_trim(name, 34)}"
+        rate = _srv_rate(s)
+        price = calc_uzs_price(rate, 1000)
+        # Tugmada "1000 ta narxi" ko'rsatilsa, mijoz panelning minimal
+        # miqdorini bilmay "arzon" deb o'ylaydi. Minimal buyurtma summasi
+        # muhimroq — shuni ko'rsatamiz (lekin 1000 ta bilan bir xil bo'lsa,
+        # ortiqcha yozmaymiz).
+        try:
+            mn = int(float(s.get("min") or 0))
+        except (TypeError, ValueError):
+            mn = 0
+        if mn > 1000:
+            min_total = calc_uzs_price(rate, mn)
+            price_txt = "BEPUL" if min_total == 0 else f"{fmt_uzs(min_total)} so'm"
+            price_txt += f"/{fmt_uzs(mn)}ta"
+        else:
+            price_txt = "BEPUL" if price == 0 else f"{fmt_uzs(price)} so'm"
+        label = f"{price_txt} · {name}"
         rows.append([_btn(_trim(label, 62), f"srv:{sid}")])
 
     g_label, g_style = _group_display(group)
@@ -2197,7 +2336,7 @@ async def cb_group(callback: types.CallbackQuery):
         f"{DIVIDER}\n\n"
         f"📦 Xizmatlar: <b>{len(services)}</b> · Sahifa: <b>{page+1}/{pages}</b>\n"
         f"🌐 Platforma: {esc(plat)}\n\n"
-        "<i>Narxlar 1 000 ta uchun ko'rsatilgan</i>\n"
+        "<i>Narx — MINIMAL buyurtma summasi</i>\n"
         "Xizmatni tanlang:"
     )
     await _safe_markup(callback.message, text, rows, edit=True)
@@ -2252,23 +2391,38 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
         min_q=min_q,
         max_q=max_q,
     )
-    price_line = (
-        "<b>BEPUL</b> — sinov uchun tekin xizmat"
-        if uzs_1k == 0
-        else f"<b>Narxi</b>\n{fmt_uzs(uzs_1k)} so'm <i>(1 000 ta uchun)</i>"
-    )
+    # MUHIM: mijoz 1000 ta narxini ko'rib "arzon" deb o'ylaydi, lekin
+    # panelning MINIMAL miqdori baland bo'lsa — haqiqiy to'lov bir necha
+    # barobar ko'p chiqadi. Avval aynan shu narsa tushunmovchilik va
+    # shikoyatga sabab bo'lgan. Shuning uchun minimal buyurtma SUMMASI
+    # aniq ko'rsatiladi.
+    min_total = calc_uzs_price(raw_rate, min_q)
+    if uzs_1k == 0:
+        price_line = "<b>BEPUL</b> — sinov uchun tekin xizmat"
+    else:
+        price_line = f"<b>1 000 ta narxi</b>\n{fmt_uzs(uzs_1k)} so'm"
+        if min_q != 1000:
+            price_line += (
+                f"\n\n<b>Minimal buyurtma</b>\n"
+                f"{fmt_uzs(min_q)} ta = <b>{fmt_uzs(min_total)} so'm</b>"
+            )
     await callback.message.answer(
         f"<b>{esc(uz_name)}</b>\n"
         f"{DIVIDER}\n\n"
         f"{price_line}\n\n"
         f"<b>Minimal</b> <code>{min_q}</code>\n"
-        f"<b>Maksimal</b> <code>{max_q}</code>\n"
-        f"<b>Boshlanish</b> 0–1 soat\n"
-        f"<b>Tezlik</b> 10K–100K / kun\n\n"
+        f"<b>Maksimal</b> <code>{max_q}</code>\n\n"
+        # DIQQAT: panel API tezlik/boshlanish vaqti haqida MA'LUMOT
+        # bermaydi. Avval bu yerda "0-1 soat" va "10K-100K / kun" deb
+        # yozilgan edi — bu to'qima raqamlar edi va mijozni aldardi:
+        # arzon xizmat aslida 24 soatdan keyin ham boshlanishi mumkin.
+        # Endi faqat panelda HAQIQATAN bor ma'lumot ko'rsatiladi.
         f"{DIVIDER_SM}\n"
         "<b>1-QADAM</b>\n"
         "Miqdorni yozing:\n"
-        f"<code>{min_q}</code> – <code>{max_q}</code>",
+        f"<code>{min_q}</code> – <code>{max_q}</code>\n\n"
+        "<i>Boshlanish vaqti xizmatga qarab farq qiladi.\n"
+        "Buyurtma holatini «Buyurtmalarim» da kuzatib boring.</i>",
         reply_markup=back_kb(),
         parse_mode="HTML",
     )
@@ -2564,22 +2718,98 @@ async def btn_my_orders(message: types.Message, state: FSMContext):
         return
     lines = [f"<b>📦 {fancy('BUYURTMALARIM')}</b>\n{DIVIDER}\n"]
     refill_btns = []
+    has_pending = False
     for o in orders:
         paid_txt = fmt_price(int(o["uzs_paid"] or 0))
+        if str(o["status"]) == "pending":
+            has_pending = True
         lines.append(
             f"<code>#{o['jap_order_id']}</code> · {esc(str(o['service_name'])[:24])}\n"
-            f"{o['quantity']} ta · {paid_txt} · {esc(o['status'])}"
+            f"{o['quantity']} ta · {paid_txt} · {_status_label(o['status'])}"
         )
         refill_btns.append(
             _btn(f"Refill #{o['jap_order_id']}", f"refill:{o['jap_order_id']}")
         )
     ikb_rows = [refill_btns[i : i + 2] for i in range(0, len(refill_btns), 2)]
+    # Jonli holat tekshirish — faqat kutilayotgan buyurtma bo'lsa foydali.
+    if has_pending:
+        ikb_rows.append([_btn("🔄 Holatni yangilash", "stchk")])
     lines.append(f"\n{DIVIDER_SM}\n<i>Muammo bo'lsa — Refill tugmasini bosing.</i>")
     await message.answer(
         "\n\n".join(lines),
         reply_markup=InlineKeyboardMarkup(inline_keyboard=ikb_rows) if ikb_rows else main_kb(),
         parse_mode="HTML",
     )
+
+
+def _status_label(status) -> str:
+    """Ichki status -> mijozga tushunarli o'zbekcha ko'rinish (bitta emoji)."""
+    s = str(status or "pending").lower()
+    return {
+        "pending": "⏳ Kutilmoqda",
+        "in progress": "🔄 Bajarilmoqda",
+        "processing": "🔄 Bajarilmoqda",
+        "completed": "✅ Bajarildi",
+        "partial": "⚠️ Qisman bajarildi",
+        "canceled": "↩️ Bekor qilindi",
+        "refunded": "↩️ Pul qaytarildi",
+    }.get(s, f"ℹ️ {s}")
+
+
+@dp.callback_query(F.data == "stchk")
+async def cb_status_check(callback: types.CallbackQuery):
+    """Panelga JONLI so'rov: kutilayotgan buyurtmalarning haqiqiy holati.
+
+    NEGA KERAK: mijoz 1 soat kutib "nega obunachi tushmadi?" deb so'raydi.
+    Avval faqat DB'dagi "pending" ko'rinardi — bu panel holatini aks
+    ettirmasdi. Endi panelga to'g'ridan-to'g'ri so'rov yuboriladi.
+    """
+    user_id = callback.from_user.id
+    orders = await db.get_user_orders(user_id, limit=10)
+    if not orders:
+        await callback.answer("Buyurtmalar yo'q.", show_alert=True)
+        return
+    await callback.answer("Tekshirilmoqda...")
+    lines = [f"<b>🔄 {fancy('JONLI HOLAT')}</b>\n{DIVIDER}\n"]
+    checked = 0
+    for o in orders:
+        oid = int(o["jap_order_id"])
+        local = str(o["status"] or "pending")
+        # Yakunlangan buyurtmalarni qayta so'ramaymiz (panel yukini tejash).
+        if local in ("completed", "canceled", "refunded", "partial"):
+            lines.append(
+                f"<code>#{oid}</code> · {esc(str(o['service_name'])[:22])}\n"
+                f"{_status_label(local)}"
+            )
+            continue
+        try:
+            st = await jap_api.get_order_status(oid)
+            live = str(st.get("status", "")).lower()
+            checked += 1
+            # TARTIB MUHIM: pulni AVVAL qaytaramiz. `refund_order_once`
+            # status 'pending' bo'lishini talab qiladi; agar oldin status
+            # yangilansa, qaytarish jim muvaffaqiyatsiz bo'lardi.
+            if live in ("canceled", "refunded") and local not in (
+                "canceled", "refunded", "completed", "partial"
+            ):
+                await db.refund_order_once(oid, user_id, int(o["uzs_paid"] or 0))
+            if live and live != local:
+                await db.update_order_status(oid, live)
+            lines.append(
+                f"<code>#{oid}</code> · {esc(str(o['service_name'])[:22])}\n"
+                f"{_status_label(live or local)}"
+            )
+        except Exception as e:
+            logger.warning(f"stchk: #{oid} holat so'rovi xato: {e}")
+            lines.append(
+                f"<code>#{oid}</code> · {esc(str(o['service_name'])[:22])}\n"
+                f"{_status_label(local)} <i>(panel javob bermadi)</i>"
+            )
+    lines.append(f"\n{DIVIDER_SM}\n<i>Panelga so'rov yuborildi ({checked} ta).</i>")
+    try:
+        await callback.message.edit_text("\n\n".join(lines), parse_mode="HTML")
+    except TelegramBadRequest:
+        await callback.message.answer("\n\n".join(lines), parse_mode="HTML")
 
 
 @dp.callback_query(F.data.startswith("refill:"))
@@ -2622,8 +2852,10 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "Instagram / TikTok / YouTube: ⋮ →\n"
         "<i>Ulashish → Havolani nusxalash</i>\n\n"
         "<b>2️⃣ Buyurtma qachon boshlanadi?</b>\n"
-        "Odatda 1–15 daqiqa ichida.\n"
-        "Katta hajm — 1–24 soat bosqichma-bosqich.\n\n"
+        "Xizmatga qarab farq qiladi — arzon\n"
+        "xizmatlar sekinroq boshlanadi.\n"
+        "Aniq holatni «Buyurtmalarim» →\n"
+        "«🔄 Holatni yangilash» da ko'rasiz.\n\n"
         "<b>3️⃣ Kafolat (Refill) nima?</b>\n"
         "30/60/90/365 kun yoki umrbod.\n"
         "Obunachi tushsa, «Buyurtmalarim» dagi\n"
@@ -3381,6 +3613,60 @@ async def cmd_fivesim(message: types.Message):
     await message.answer("\n".join(lines), parse_mode="HTML")
 
 
+@dp.message(Command("order"))
+async def cmd_order(message: types.Message):
+    """Admin: buyurtmaning HAQIQIY holatini panelda tekshirish.
+
+    Ishlatish: /order 44033
+    Nega kerak: mijoz "1 soat bo'ldi, obunachi tushmadi" desa — admin
+    panelning haqiqiy javobini (status, start_count, remains) ko'radi
+    va taxmin qilmasdan javob beradi.
+    """
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    parts = message.text.split()
+    if len(parts) != 2 or not parts[1].isdigit():
+        await message.answer(
+            "<b>❓ Ishlatish</b>\n<code>/order 44033</code>\n\n"
+            "Buyurtmaning panel holatini ko'rsatadi.",
+            parse_mode="HTML",
+        )
+        return
+    oid = int(parts[1])
+    local = await db.get_order(oid)
+    lines = [f"<b>🔎 {fancy('BUYURTMA TEKSHIRUVI')}</b>\n{DIVIDER}\n"]
+    if local:
+        lines.append(
+            f"<b>👤 Egasi</b> <code>{local['user_id']}</code>\n"
+            f"<b>📦 Xizmat</b> {esc(str(local.get('service_name', ''))[:40])}\n"
+            f"<b>🔢 Miqdor</b> {local.get('quantity')} ta\n"
+            f"<b>💳 To'lov</b> {fmt_price(int(local.get('uzs_paid') or 0))}\n"
+            f"<b>🗄 DB holati</b> {_status_label(local.get('status'))}"
+        )
+    else:
+        lines.append("<i>Bu buyurtma bizning bazada yo'q.</i>")
+    try:
+        st = await jap_api.get_order_status(oid)
+        if not isinstance(st, dict) or not st:
+            lines.append("\n<b>⚠️ Panel bo'sh javob qaytardi.</b>")
+        elif st.get("error"):
+            lines.append(f"\n<b>❌ Panel xatosi</b> <code>{esc(st['error'])}</code>")
+        else:
+            live = str(st.get("status", "")).lower()
+            if live and local and live != str(local.get("status")):
+                await db.update_order_status(oid, live)
+            lines.append(
+                f"\n<b>🌐 Panel holati</b> {_status_label(live)}\n"
+                f"<b>▶️ Boshlangan</b> {st.get('start_count', '—')}\n"
+                f"<b>📊 Qolgan</b> {st.get('remains', '—')}\n"
+                f"<b>🔢 Miqdor</b> {st.get('quantity', '—')}\n"
+                f"<b>💰 Narx</b> {st.get('charge', '—')}"
+            )
+    except Exception as e:
+        lines.append(f"\n<b>❌ Panelga ulanib bo'lmadi</b>\n<code>{esc(e)}</code>")
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
 @dp.message(Command("admin"))
 async def cmd_admin(message: types.Message):
     if message.from_user.id not in config.ADMIN_IDS:
@@ -3404,6 +3690,7 @@ async def cmd_admin(message: types.Message):
         f"{DIVIDER_SM}\n"
         "<b>Buyruqlar</b>\n"
         "/maint — texnik pauza (on/off)\n"
+        "/order ID — buyurtma holatini panelda tekshirish\n"
         "/rassilka — barchaga xabar\n"
         "/users — foydalanuvchilar va kirimlar\n"
         "/addbal ID SUMMA — balans o'zgartirish\n"
@@ -3719,12 +4006,24 @@ async def process_rassilka(message: types.Message, state: FSMContext):
 
 
 async def _watch_order_completion(jap_order_id: int, user_id: int, service_name: str, qty: int, uzs_paid: int = 0):
-    """Buyurtma JAP da tugaguncha kuzatib boradi, tugagach xabar beradi, bekor bo'lsa pulni qaytaradi."""
+    """Buyurtma JAP da tugaguncha kuzatib boradi.
+
+    Xulq:
+      - `completed`          -> mijozga "bajarildi" xabari
+      - `canceled/refunded`  -> pul AYNAN BIR MARTA qaytariladi
+      - `partial`            -> qisman bajarildi deb xabar beriladi
+      - 6 soat ichida tugamasa -> mijozga "kuzatishda davom etamiz"
+        xabari yuboriladi (avval jim chiqib ketardi).
+    Xatolar JIM yutilmaydi: logga yoziladi, ketma-ket 5 ta xatodan keyin
+    mijozga "holatni tekshira olmadik" xabari yuboriladi.
+    """
+    fail_streak = 0
     for _ in range(360):  # max 6 soat (har 60 soniyada)
         await asyncio.sleep(60)
         try:
             st = await jap_api.get_order_status(jap_order_id)
             status = str(st.get("status", "")).lower()
+            fail_streak = 0
             if status == "completed":
                 await db.update_order_status(jap_order_id, "completed")
                 await bot.send_message(
@@ -3737,6 +4036,23 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                     f"{DIVIDER_SM}\n"
                     "<i>Natija yoqdimi? Yana buyurtma berib,\n"
                     "sahifangizni yanada o'stiring.</i>",
+                    reply_markup=main_kb(),
+                    parse_mode="HTML",
+                )
+                return
+            if status == "partial":
+                # Panel qisman bajarilganini aytdi — mijoz buni bilishi shart.
+                await db.update_order_status(jap_order_id, "partial")
+                await bot.send_message(
+                    user_id,
+                    f"<b>⚠️ {fancy('QISMAN BAJARILDI')}</b>\n"
+                    f"{DIVIDER}\n\n"
+                    f"<b>🆔 Buyurtma</b> <code>#{jap_order_id}</code>\n"
+                    f"<b>📦 Xizmat</b>\n{esc(service_name)}\n"
+                    f"<b>🔢 Miqdor</b> {qty} ta\n\n"
+                    f"{DIVIDER_SM}\n"
+                    "<i>Buyurtma qisman bajarildi —\n"
+                    "qolgan qismi uchun adminga murojaat qiling.</i>",
                     reply_markup=main_kb(),
                     parse_mode="HTML",
                 )
@@ -3763,8 +4079,52 @@ async def _watch_order_completion(jap_order_id: int, user_id: int, service_name:
                     parse_mode="HTML",
                 )
                 return
-        except Exception:
-            pass
+            # "pending" / "in progress" / "processing" — davom etamiz
+            logger.debug(
+                f"#{jap_order_id} holat: {status or 'noma`lum'} (kuzatishda)"
+            )
+        except Exception as e:
+            fail_streak += 1
+            # Xato JIM yutilmaydi: logga yozamiz. Ketma-ket ko'p xato bo'lsa
+            # (panel uzoq vaqt javob bermasa) — mijozga xabar beramiz.
+            logger.warning(
+                f"#{jap_order_id} holat so'rovida xato "
+                f"({fail_streak}-marta): {type(e).__name__}: {e}"
+            )
+            if fail_streak == 5:
+                try:
+                    await bot.send_message(
+                        user_id,
+                        f"<b>⚠️ {fancy('HOLAT TEKSHIRILMADI')}</b>\n"
+                        f"{DIVIDER}\n\n"
+                        f"<b>🆔 Buyurtma</b> <code>#{jap_order_id}</code>\n\n"
+                        "Panel bilan aloqa uzildi — buyurtma holatini\n"
+                        "«Buyurtmalarim» orqali keyinroq tekshiring.\n\n"
+                        "<i>Pul yechilgan bo'lsa ham qaytariladi.</i>",
+                        reply_markup=main_kb(),
+                        parse_mode="HTML",
+                    )
+                except Exception:
+                    pass
+    # 6 soat o'tdi, panel hali tugatmadi — JIM chiqmaymiz.
+    logger.warning(f"#{jap_order_id} 6 soat ichida tugamadi — kuzatuv yakunlandi")
+    try:
+        await bot.send_message(
+            user_id,
+            f"<b>⏳ {fancy('HALI BAJARILMOQDA')}</b>\n"
+            f"{DIVIDER}\n\n"
+            f"<b>🆔 Buyurtma</b> <code>#{jap_order_id}</code>\n"
+            f"<b>📦 Xizmat</b>\n{esc(service_name)}\n"
+            f"<b>🔢 Miqdor</b> {qty} ta\n\n"
+            f"{DIVIDER_SM}\n"
+            "<i>Buyurtma hali yakunlanmadi. Holatni\n"
+            "«Buyurtmalarim» da tekshirib turing.\n"
+            "Muammo bo'lsa — Refill yoki adminga murojaat.</i>",
+            reply_markup=main_kb(),
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
 
 
 async def handle_ping(request):
