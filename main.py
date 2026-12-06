@@ -1256,6 +1256,79 @@ def TITLE(text: str) -> str:
     return f"<b>{fancy(text)}</b>\n{DIVIDER}"
 
 
+# ==================== TEXNIK PAUZA ====================
+# Butun botni to'xtatmasdan FAQAT yangi buyurtmalarni to'sadi.
+# Balans to'ldirish, profil, eski buyurtmalar ishlab turadi — mijoz
+# pulini yo'qotmaydi va bot "o'lik" ko'rinmaydi.
+#
+# Manba: config.MAINTENANCE_MODE (env). Qo'shimcha tezkor boshqaruv —
+# admin uchun /maint buyrug'i (deploy qilmasdan yoqish/o'chirish).
+_MAINT_OVERRIDE: bool | None = None
+
+
+def maint_active() -> bool:
+    """Texnik pauza yoqilganmi (env yoki admin buyrug'i)."""
+    if _MAINT_OVERRIDE is not None:
+        return _MAINT_OVERRIDE
+    return bool(config.MAINTENANCE_MODE)
+
+
+def maintenance_text() -> str:
+    note = config.MAINTENANCE_NOTE
+    tail = f"\n\n<b>🕒 {esc(note)}</b>" if note else ""
+    return (
+        f"<b>🛠 {fancy('TEXNIK ISHLAR')}</b>\n"
+        f"{DIVIDER}\n\n"
+        "<b>⏸ Buyurtmalar vaqtincha qabul qilinmayapti</b>\n\n"
+        "Hozir botda texnik ishlar olib borilmoqda —\n"
+        "xizmatlar tekshirilmoqda va yangilanmoqda.\n\n"
+        "<b>💰 Balansingiz xavfsiz</b>\n"
+        "Buyurtma qabul qilinmagani uchun\n"
+        "<b>hech qanday pul yechilmaydi</b>.\n\n"
+        "<b>✅ Nima ishlaydi</b>\n"
+        "▸ Balans to'ldirish\n"
+        "▸ Buyurtmalarim (eski buyurtmalar)\n"
+        "▸ Profil va do'st taklif qilish\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Ishlar tugagach shu botda xabar beramiz.</i>" + tail
+    )
+
+
+def maintenance_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[_url_btn("💬 Admin bilan bog'lanish", "https://t.me/wenzone72")]]
+    )
+
+
+async def _maint_notify(message, *, edit: bool = False) -> None:
+    """Texnik pauza xabarini yuboradi (tahrirlash imkoni bo'lsa — tahrirlaydi)."""
+    text = maintenance_text()
+    if edit:
+        try:
+            await message.edit_text(
+                text, reply_markup=maintenance_kb(), parse_mode="HTML"
+            )
+            return
+        except Exception:
+            pass
+    try:
+        await message.answer(
+            text, reply_markup=maintenance_kb(), parse_mode="HTML"
+        )
+    except Exception as e:
+        logger.warning(f"texnik pauza xabari yuborilmadi: {e}")
+
+
+async def _maint_block_cb(callback: types.CallbackQuery) -> None:
+    """Callback'ni to'sadi (eski inline tugmalar ham ishlamasin)."""
+    try:
+        await callback.answer("🛠 Texnik ishlar olib borilmoqda", show_alert=True)
+    except Exception:
+        pass
+    if callback.message is not None:
+        await _maint_notify(callback.message, edit=True)
+
+
 SPONSOR_CHANNEL = "@my_shaxsiyolam"
 SPONSOR_URL = "https://t.me/my_shaxsiyolam"
 
@@ -1347,9 +1420,18 @@ async def cmd_start(message: types.Message, command: CommandObject, state: FSMCo
 
 def _start_text(name: str, balance) -> str:
     """Bosh sahifa matni — preview va real bot bir xil ko'rsin."""
+    maint_line = (
+        f"<b>🛠 {fancy('TEXNIK ISHLAR')}</b>\n"
+        "Hozir yangi buyurtmalar qabul qilinmayapti.\n"
+        "Balans, profil va eski buyurtmalar ishlaydi.\n"
+        f"{DIVIDER_SM}\n\n"
+        if maint_active()
+        else ""
+    )
     return (
         f"<b>👋 Xush kelibsiz, {esc(name)}</b>\n"
         f"{DIVIDER}\n\n"
+        f"{maint_line}"
         f"<b>🚀 @{esc(config.BOT_USERNAME)}</b>\n"
         "<i>Telegram · Instagram · TikTok · YouTube uchun\n"
         "tezkor SMM xizmatlari</i>\n\n"
@@ -1785,6 +1867,9 @@ async def _safe_markup(message, text: str, rows: list, edit: bool = True):
 
 
 async def _send_categories(target, page: int = 0, edit: bool = False):
+    if maint_active():
+        await _maint_notify(target, edit=edit)
+        return
     try:
         services = await get_cached_services()
     except Exception as e:
@@ -1825,6 +1910,9 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
 async def btn_free(message: types.Message, state: FSMContext):
     """Menyudagi TEKIN NAKRUTKA tugmasi — bepul xizmatlar."""
     await state.clear()
+    if maint_active():
+        await _maint_notify(message)
+        return
     services = _free_services()
     if not services:
         await message.answer(
@@ -1860,6 +1948,9 @@ async def btn_free(message: types.Message, state: FSMContext):
 @dp.message(F.text == "Buyurtma berish")  # eski klaviatura
 async def btn_order(message: types.Message, state: FSMContext):
     await state.clear()
+    if maint_active():
+        await _maint_notify(message)
+        return
     if not await _check_sub(message.from_user.id):
         await message.answer(
             "<b>Botdan foydalanish uchun avval\nkanalimizga obuna bo'ling.</b>",
@@ -1872,6 +1963,9 @@ async def btn_order(message: types.Message, state: FSMContext):
 
 @dp.callback_query(F.data.startswith("catpage:"))
 async def cb_cat_page(callback: types.CallbackQuery):
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     try:
         page = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -1884,6 +1978,9 @@ async def cb_cat_page(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("plat:"))
 async def cb_platform(callback: types.CallbackQuery):
     """Platforma tanlandi -> ichki bo'limlar (Obunachilar, Layklar, ...)."""
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     try:
         idx = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -1896,6 +1993,9 @@ async def cb_platform(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("cat:"))
 async def cb_category_legacy(callback: types.CallbackQuery):
     """Eski tugmalar uchun (chat tarixida qolgan bo'lsa)."""
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     try:
         idx = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -1935,6 +2035,9 @@ def _free_services() -> list[dict]:
 @dp.callback_query(F.data == "freecat")
 async def cb_free_category(callback: types.CallbackQuery):
     """🎁 TEKIN NAKRUTKA — bepul xizmatlar ro'yxati."""
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     services = _free_services()
     if not services:
         await callback.answer("Hozircha bepul xizmat yo'q.", show_alert=True)
@@ -2023,6 +2126,9 @@ async def _show_platform(message, idx: int, edit: bool = True, page: int = 0):
 
 @dp.callback_query(F.data.startswith("platp:"))
 async def cb_platform_page(callback: types.CallbackQuery):
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     parts = callback.data.split(":")
     idx = int(parts[1])
     page = int(parts[2]) if len(parts) > 2 else 0
@@ -2033,6 +2139,9 @@ async def cb_platform_page(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("grp:"))
 async def cb_group(callback: types.CallbackQuery):
     """Bo'lim tanlandi -> xizmatlar ro'yxati (sahifalab)."""
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     parts = callback.data.split(":")
     if len(parts) < 3:
         await callback.answer("Xato.", show_alert=True)
@@ -2097,6 +2206,9 @@ async def cb_group(callback: types.CallbackQuery):
 
 @dp.callback_query(F.data.startswith("srv:"))
 async def cb_service(callback: types.CallbackQuery, state: FSMContext):
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     try:
         sid = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -2165,6 +2277,10 @@ async def cb_service(callback: types.CallbackQuery, state: FSMContext):
 
 @dp.message(OrderStates.waiting_for_quantity, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_quantity(message: types.Message, state: FSMContext):
+    if maint_active():
+        await state.clear()
+        await _maint_notify(message)
+        return
     if not message.text.strip().isdigit():
         await message.answer("Faqat raqam kiriting.")
         return
@@ -2200,6 +2316,10 @@ async def step_quantity(message: types.Message, state: FSMContext):
 
 @dp.message(OrderStates.waiting_for_link, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def step_link(message: types.Message, state: FSMContext):
+    if maint_active():
+        await state.clear()
+        await _maint_notify(message)
+        return
     link = message.text.strip()
     if not (link.startswith("http://") or link.startswith("https://") or link.startswith("@")):
         await message.answer(
@@ -2251,6 +2371,14 @@ async def cb_cancel_order(callback: types.CallbackQuery, state: FSMContext):
 
 @dp.callback_query(F.data == "confirm_order")
 async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
+    # ENG MUHIM TO'SIQ: texnik pauza paytida pul HECH QACHON yechilmasin.
+    # Bundan oldingi tekshiruvlar eskirgan tugma / eski state uchun
+    # etarli bo'lmasligi mumkin (foydalanuvchi tasdiqlash xabarini
+    # pauza boshlanishidan oldin olgan bo'lishi mumkin).
+    if maint_active():
+        await state.clear()
+        await _maint_block_cb(callback)
+        return
     data = await state.get_data()
     if not data or "quantity" not in data:
         await callback.answer("Buyurtma muddati tugagan, qaytadan boshlang.", show_alert=True)
@@ -2456,6 +2584,10 @@ async def btn_my_orders(message: types.Message, state: FSMContext):
 
 @dp.callback_query(F.data.startswith("refill:"))
 async def cb_refill_order(callback: types.CallbackQuery):
+    # Refill ham panelga so'rov yuboradi — texnik ishlar paytida to'samiz.
+    if maint_active():
+        await _maint_block_cb(callback)
+        return
     try:
         jap_order_id = int(callback.data.split(":", 1)[1])
     except (IndexError, ValueError):
@@ -3267,15 +3399,63 @@ async def cmd_admin(message: types.Message):
         f"<b>📦 Jami buyurtmalar</b> {st['orders']}\n"
         f"<b>✅ Tasdiqlangan to'lovlar</b> {fmt_uzs(st['uzs_topups'])} so'm\n"
         f"<b>💸 Buyurtmalar summasi</b> {fmt_uzs(st['uzs_spent'])} so'm\n"
-        f"<b>🏦 Panel balansi</b> {jap_bal}\n\n"
+        f"<b>🏦 Panel balansi</b> {jap_bal}\n"
+        f"<b>🛠 Texnik pauza</b> {'🔴 YOQILGAN' if maint_active() else '🟢 o‘chiq'}\n\n"
         f"{DIVIDER_SM}\n"
         "<b>Buyruqlar</b>\n"
+        "/maint — texnik pauza (on/off)\n"
         "/rassilka — barchaga xabar\n"
         "/users — foydalanuvchilar va kirimlar\n"
         "/addbal ID SUMMA — balans o'zgartirish\n"
         "/sync — xizmatlarni yangilash\n"
         "/autosync — avtosinxronlash holati\n"
         "/diag — API diagnostika",
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("maint"))
+async def cmd_maint(message: types.Message):
+    """Texnik pauzani deploy qilmasdan yoqish/o'chirish (faqat admin).
+
+    /maint          — holat
+    /maint on       — yoqish
+    /maint off      — o'chirish
+    """
+    global _MAINT_OVERRIDE
+    if message.from_user.id not in config.ADMIN_IDS:
+        return
+    arg = ""
+    try:
+        arg = (message.text or "").split(maxsplit=1)[1].strip().lower()
+    except IndexError:
+        arg = ""
+    if arg in ("on", "1", "yes", "yoq"):
+        _MAINT_OVERRIDE = True
+    elif arg in ("off", "0", "no", "och"):
+        _MAINT_OVERRIDE = False
+    elif arg in ("reset", "auto", "default"):
+        _MAINT_OVERRIDE = None
+
+    active = maint_active()
+    src = (
+        "admin buyrug'i"
+        if _MAINT_OVERRIDE is not None
+        else f"env (MAINTENANCE_MODE={int(config.MAINTENANCE_MODE)})"
+    )
+    await message.answer(
+        f"<b>🛠 {fancy('TEXNIK PAUZA')}</b>\n"
+        f"{DIVIDER}\n\n"
+        f"<b>Holat</b> {'🔴 YOQILGAN' if active else '🟢 O‘CHIRILGAN'}\n"
+        f"<b>Manba</b> {esc(src)}\n\n"
+        f"{DIVIDER_SM}\n"
+        "<b>Buyruqlar</b>\n"
+        "<code>/maint on</code> — to'xtatish\n"
+        "<code>/maint off</code> — davom ettirish\n"
+        "<code>/maint reset</code> — env qiymatiga qaytish\n\n"
+        f"{DIVIDER_SM}\n"
+        "<i>Pauza paytida faqat yangi buyurtmalar to'siladi.\n"
+        "Balans, profil va eski buyurtmalar ishlaydi.</i>",
         parse_mode="HTML",
     )
 
@@ -3367,7 +3547,9 @@ async def cmd_diag(message: types.Message, state: FSMContext):
         f"<b>🔑 Kalit</b> {'bor' if config.JAP_API_KEY else 'yo`q'}",
         f"<b>PANEL_CURRENCY</b> {config.PANEL_CURRENCY}",
         f"<b>MARKUP_PERCENT</b> {config.MARKUP_PERCENT}",
-        f"<b>USD_TO_UZS</b> {config.USD_TO_UZS}\n",
+        f"<b>USD_TO_UZS</b> {config.USD_TO_UZS}",
+        f"<b>MAINTENANCE_MODE</b> {'🔴 YOQILGAN' if maint_active() else '🟢 o‘chiq'}",
+        "<i>Boshqarish: /maint on | /maint off</i>\n",
     ]
     try:
         raw = await jap_api.get_raw_services()

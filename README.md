@@ -94,6 +94,34 @@ Pul xavfsizligi:
 
 Bo'lim vaqtincha yopiq: `VNUM_MAINTENANCE=1`. Ochish uchun Render'da bo'sh qoldiring.
 
+## Texnik pauza (butun bot)
+
+Buyurtmalarni vaqtincha to'xtatish uchun — **deploy shart emas**:
+
+```
+/maint on      # yangi buyurtmalarni to'xtatish
+/maint off     # davom ettirish
+/maint         # holatni ko'rish
+/maint reset   # env qiymatiga qaytish
+```
+
+Yoki Render'da `MAINTENANCE_MODE=0`/`1` qo'yib qayta deploy qiling.
+**Standart holat: yoqilgan (`1`)** — birinchi deploy'da buyurtmalar to'siladi.
+
+**Pauza paytida:**
+
+| Bo'lim | Holat |
+|---|---|
+| Yangi buyurtma (katalog, tekin nakrutka) | 🔴 to'silgan |
+| Tasdiqlash (pul yechish) | 🔴 to'silgan — **pul yechilmaydi** |
+| Refill | 🔴 to'silgan |
+| Balans to'ldirish | 🟢 ishlaydi |
+| Profil, Buyurtmalarim, Do'st taklif qilish | 🟢 ishlaydi |
+| Mavjud buyurtmalar holati | 🟢 ishlaydi |
+
+`MAINTENANCE_NOTE` bilan mijozga qo'shimcha izoh berish mumkin
+(masalan: "Taxminan 2 soatdan so'ng qayta urinib ko'ring").
+
 ## Xavfsizlik
 
 | Himoya | Tavsif |
