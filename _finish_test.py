@@ -180,14 +180,14 @@ def check_categories():
     assert "Gift Hadyalar" in tg, f"Gift bo'limi: {list(tg)}"
     ig = main._BY_PLATFORM_GROUP.get("Instagram", {})
     assert "comment" in ig, f"Instagram bo'limlari: {list(ig)}"
-    # ko'rinish: emoji'siz, toza nom (premium dizayn)
+    # ko'rinish: har bo'limda bitta emoji (premium dizayn)
     label, style = main._group_display("Premium obunachilar")
-    assert label == "Premium obunachilar", f"Premium ko'rinishi: {label}"
+    assert label.endswith("Premium obunachilar") and "👑" in label, f"Premium ko'rinishi: {label}"
     assert style == "primary", style
     label2, _ = main._group_display("Reaksiyalar")
-    assert label2 == "Reaksiyalar", label2
+    assert label2.endswith("Reaksiyalar") and "🔥" in label2, label2
     label3, _ = main._group_display("1-Baza Obunachilar")
-    assert label3 == "1-Baza Obunachilar", label3
+    assert label3.endswith("1-Baza Obunachilar") and "👥" in label3, label3
 
     # rangli tugma yaratilishi (aiogram style qo'llab-quvvatlashi kerak)
     btn = main._btn("Test", "cb:1", "success")
@@ -354,6 +354,71 @@ def check_virtual_numbers():
     assert "VNUM_MAINTENANCE" in inspect.getsource(main.cb_vnum_buy)
     print(f"[OK] virtual raqamlar: 10 RUB -> {p} so'm, xizmatlar={len(main.VNUM_PRODUCTS)}, "
           f"ta'mirlash={config.VNUM_MAINTENANCE}")
+
+    check_premium_emoji()
+
+
+def check_premium_emoji():
+    """Premium emoji qatlami: o'rash, code himoyasi va xavfsiz fallback.
+
+    Muhim: agar botda custom emoji huquqi bo'lmasa, xabar oddiy emoji bilan
+    yuborilishi SHART — foydalanuvchi xato ko'rmasligi kerak.
+    """
+    import main
+
+    assert len(main._PREMIUM_EMOJI) >= 50, len(main._PREMIUM_EMOJI)
+    assert all(str(v).isdigit() for v in main._PREMIUM_EMOJI.values())
+
+    wrapped = main.fancy_premium("🎉 Tekin")
+    assert "<tg-emoji emoji-id=" in wrapped, wrapped
+    assert main.strip_premium(wrapped) == "🎉 Tekin", wrapped
+
+    # code ichidagi emoji tegilmaydi (havola/kod buzilmasin)
+    mixed = main.fancy_premium("<code>🎉</code> 🎉")
+    assert "<code>🎉</code>" in mixed, mixed
+    assert mixed.count("<tg-emoji") == 1, mixed
+
+    # FE0F varianti to'g'ri o'raladi
+    heart = main.fancy_premium("❤️")
+    assert heart.startswith("<tg-emoji") and heart.endswith("</tg-emoji>"), heart
+    assert main.strip_premium(heart) == "❤️", heart
+
+    # Telegram ruxsat bermasa — oddiy emojiga qaytishi
+    import aiogram.exceptions as ex
+
+    calls = []
+    real = main.AiohttpSession.make_request
+
+    async def fake(self, bot, method, timeout=None):
+        calls.append(getattr(method, "text", None))
+        if "<tg-emoji" in (getattr(method, "text", None) or ""):
+            raise ex.TelegramBadRequest(method=None, message="Bad Request: can't parse entities")
+        return "SENT"
+
+    class M:
+        text = "🎉 Salom"
+        caption = None
+        parse_mode = "HTML"
+
+    async def run():
+        global _PREMIUM_EMOJI_OK
+        prev = main._PREMIUM_EMOJI_OK
+        try:
+            main._PREMIUM_EMOJI_OK = True
+            main.AiohttpSession.make_request = fake
+            sess = main.PremiumEmojiSession()
+            res = await sess.make_request(None, M())
+            assert res == "SENT", res
+            assert len(calls) == 2, calls
+            assert "<tg-emoji" in calls[0], calls
+            assert calls[1] == "🎉 Salom", calls
+            assert main._PREMIUM_EMOJI_OK is False
+        finally:
+            main.AiohttpSession.make_request = real
+            main._PREMIUM_EMOJI_OK = prev
+
+    asyncio.run(run())
+    print(f"[OK] premium emoji: {len(main._PREMIUM_EMOJI)} ta, fallback ishlaydi")
 
 
 def main() -> int:
