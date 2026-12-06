@@ -1470,6 +1470,42 @@ INSTAGRAM_NOTICE = (
     "<i>Batafsil: «📖 Qo'llanma» → 5-bo'lim.</i>"
 )
 
+# QAT'IY QOIDA — to'lovdan OLDIN ko'rsatiladi (ingliz tilida).
+# Mijozning talabi: "shuni ingliz aniq yozib qatiy, oldin shuni
+# ochirib qo'ying; agar yoqilgan bo'lsa zakas bekor bo'lishi va
+# hisobingizga pul qaytarilmasligi mumkin".
+# Shuning uchun bu matn REKLAMA emas, OGOHLANTIRISH: qisqa, qat'iy,
+# va pul yo'qotish xavfi birinchi o'ringa chiqarilgan.
+# Admin username config'dan olinadi (hardcode emas) — admin o'zgarsa
+# "Username not found" xatosi chiqmasin.
+INSTAGRAM_RULE = (
+    "<b>⛔️ BEFORE YOU ORDER — READ THIS</b>\n"
+    f"{DIVIDER_SM}\n\n"
+    "Instagram only. This is a strict rule.\n\n"
+    "<b>1️⃣ Open this setting first</b>\n"
+    "Profile → <b>☰</b> (top right)\n"
+    "→ <b>Follow and invite friends</b>\n"
+    "→ <b>Flag for review</b>\n\n"
+    "<b>2️⃣ If it is ON — turn it OFF</b>\n"
+    "It must be <b>OFF (grey)</b> before you order.\n"
+    "While it is ON, the followers we send are\n"
+    "held in a queue instead of being added.\n\n"
+    "<b>⚠️ If it stays ON:</b>\n"
+    "• your order <b>may be cancelled</b>\n"
+    "• and the money <b>may NOT be refunded</b>\n"
+    "<i>This is the panel's own rule, not ours.</i>\n\n"
+    "<b>3️⃣ Already have a queue?</b>\n"
+    "Followers → <b>Potential spam</b>\n"
+    "→ <b>Confirm</b>\n"
+    "<i>(never «Delete all» — it removes them)</i>\n\n"
+    "<b>4️⃣ Cannot find the setting?</b>\n"
+    "Open <b>📖 Qo'llanma</b> → section <b>5</b>\n"
+    "or message the admin:\n"
+    f"<b>@{config.SUPPORT_USERNAME}</b>\n\n"
+    "<i>Turning it OFF is free and takes 30 seconds.\n"
+    "Please do it BEFORE you tap «Confirm».</i>"
+)
+
 
 def is_instagram_service(name: str) -> bool:
     """Xizmat Instagram'ga tegishlimi (ogohlantirish kerakmi)."""
@@ -1767,7 +1803,7 @@ def maintenance_text() -> str:
 
 def maintenance_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[[_url_btn("💬 Admin bilan bog'lanish", "https://t.me/wenzone72")]]
+        inline_keyboard=[[_url_btn("💬 Admin bilan bog'lanish", f"https://t.me/{config.SUPPORT_USERNAME}")]]
     )
 
 
@@ -2897,6 +2933,13 @@ async def step_link(message: types.Message, state: FSMContext):
     )
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
+            # TARTIB MUHIM: avval qo'llanma va admin, KEYIN to'lov.
+            # Mijoz "Confirm" tugmasini ko'rib, ogohlantirishni o'qimasdan
+            # bosib yuborardi. Endi pul tugmasi eng pastda turadi.
+            [
+                _btn("📖 Qo'llanma (5-bo'lim)", "guide"),
+                _url_btn("☎️ Admin", f"https://t.me/{config.SUPPORT_USERNAME}"),
+            ],
             [_btn(confirm_label, "confirm_order")],
             # "Bekor qilish" ataylab YO'Q: mijoz buyurtmani har safar
             # bekordan-bekor qilib, panelda "bekor qilish" tarixi
@@ -2915,7 +2958,7 @@ async def step_link(message: types.Message, state: FSMContext):
     # Mijoz buni oldindan bilishi shart — keyin "bekor bo'ldi" degan
     # shikoyat kelmasin.
     notice = (
-        f"\n\n{INSTAGRAM_NOTICE}"
+        f"\n\n{INSTAGRAM_RULE}"
         if is_instagram_service(str(data.get("service_name", "")))
         else ""
     )
@@ -3302,10 +3345,34 @@ async def cb_refill_order(callback: types.CallbackQuery):
 @dp.message(F.text == "Qo'llanma")  # eski klaviatura
 async def btn_guide(message: types.Message, state: FSMContext):
     await state.clear()
-    guide_title = fancy("QO'LLANMA")
     await message.answer(
-        f"<b>📖 {guide_title}</b>\n"
-        f"{DIVIDER}\n\n"
+        GUIDE_TEXT,
+        reply_markup=main_kb(),
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data == "guide")
+async def cb_guide(callback: types.CallbackQuery, state: FSMContext):
+    """Tasdiqlash ekranidagi «📖 Qo'llanma» tugmasi.
+
+    MUHIM: bu yerda state TOZALANMAYDI va buyurtma YO'QOLMAYDI —
+    mijoz shunchaki qo'llanmani o'qib, orqaga qaytib buyurtmani
+    davom ettirishi kerak. Aks holda u "qo'llanmani ochdim,
+    buyurtmam yo'q bo'lib qoldi" deb shikoyat qilardi.
+    """
+    await callback.answer()
+    await callback.message.answer(GUIDE_TEXT, parse_mode="HTML")
+    await callback.message.answer(
+        "<i>⬆️ Yuqoridagi qo'llanma. Buyurtmangiz bekor bo'lmadi —\n"
+        "orqaga qaytib «TASDIQLASH» ni bosishingiz mumkin.</i>",
+        parse_mode="HTML",
+    )
+
+
+GUIDE_TEXT = (
+    f"<b>📖 {fancy('QO\'LLANMA')}</b>\n"
+    f"{DIVIDER}\n\n"
         "<b>1️⃣ Havola qanday olinadi?</b>\n"
         "Telegram: kanal/post ustiga bosib\n"
         "<i>Havolani nusxalash</i>\n"
@@ -3400,10 +3467,8 @@ async def btn_guide(message: types.Message, state: FSMContext):
         "avval o'sha cheklovni hal qiling.</i>\n\n"
         f"{DIVIDER_SM}\n"
         "<i>Bepul xizmatlar ham bor —\n"
-        "«Tekin nakrutka» tugmasini bosing.</i>",
-        reply_markup=main_kb(),
-        parse_mode="HTML",
-    )
+        "«Tekin nakrutka» tugmasini bosing.</i>"
+)
 
 
 @dp.message(F.text == "☎️ Admin")
@@ -3412,7 +3477,7 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
     await state.clear()
     ikb = InlineKeyboardMarkup(
         inline_keyboard=[
-            [_url_btn("📝 Adminga yozish", "https://t.me/wenzone72")]
+            [_url_btn("📝 Adminga yozish", f"https://t.me/{config.SUPPORT_USERNAME}")]
         ]
     )
     await message.answer(
@@ -3421,7 +3486,7 @@ async def btn_admin_contact(message: types.Message, state: FSMContext):
         "Savol, taklif yoki muammo bo'lsa\n"
         "adminga murojaat qiling.\n\n"
         f"{DIVIDER_SM}\n"
-        "<b>@wenzone72</b>",
+        f"<b>@{config.SUPPORT_USERNAME}</b>",
         reply_markup=ikb,
         parse_mode="HTML",
     )
@@ -3652,7 +3717,7 @@ def _vnum_products_kb() -> InlineKeyboardMarkup:
 def _vnum_maintenance_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [_url_btn("📝 Adminga yozish", "https://t.me/wenzone72")]
+            [_url_btn("📝 Adminga yozish", f"https://t.me/{config.SUPPORT_USERNAME}")]
         ]
     )
 

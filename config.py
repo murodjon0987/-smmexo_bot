@@ -6,6 +6,12 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 BOT_USERNAME = os.getenv("BOT_USERNAME", "smmexo_bot").strip().lstrip("@")
 
+# Yordam/admin bilan bog'lanish uchun username.
+# Bitta joyda saqlanadi — kodda hech qayerda hardcode qilinmaydi.
+# Aks holda admin o'zgarganda ba'zi tugmalar eski (o'chirilgan)
+# akkauntga olib borib "Username not found" xatosi chiqadi.
+SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "smmexo_support").strip().lstrip("@")
+
 _raw_admins = os.getenv("ADMIN_IDS", "")
 ADMIN_IDS = {int(x.strip()) for x in _raw_admins.split(",") if x.strip().isdigit()}
 
