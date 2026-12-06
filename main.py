@@ -1394,33 +1394,33 @@ DIVIDER_SM = "▸▸▸▸▸▸▸▸▸▸▸▸"
 # va pul yo'qotish xavfi birinchi o'ringa chiqarilgan.
 # Admin username config'dan olinadi (hardcode emas) — admin o'zgarsa
 # "Username not found" xatosi chiqmasin.
+# QAT'IY OGOHLANTIRISH - to'lovdan OLDIN ko'rsatiladi.
+# Mijoz talabi: o'zbekcha, faqat SOZLAMA NOMLARI inglizcha.
+# Skrinshotdagi HAQIQIY yo'l ishlatiladi:
+#   Sozlamalar -> "Пригласить друзей и подписаться"
+#   -> "Пометить для проверки" -> OFF
+# Admin username config'dan (hardcode emas).
 INSTAGRAM_RULE = (
-    "<b>⛔️ BUYURTMADAN OLDIN — O'QIB CHIQING</b>\n"
+    "<b>⛔️ BUYURTMADAN OLDIN - O'QIB CHIQING</b>\n"
     f"{DIVIDER_SM}\n\n"
-    "Faqat Instagram uchun. Bu qat'iy qoida.\n\n"
-    "<b>1️⃣ Avval shu sozlamani oching</b>\n"
-    "Profil → <b>☰</b> <i>(yuqori o'ng)</i>\n"
-    "→ <b>Follow and invite friends</b> ni oching\n"
-    "→ <b>Flag for review</b> ni bosing\n\n"
-    "<b>2️⃣ Yoqilgan bo'lsa — OFF qiling</b>\n"
-    "Buyurtmadan oldin u <b>OFF (kulrang)</b>\n"
-    "bo'lishi SHART.\n"
-    "Yoqilgan bo'lsa, biz yuborgan obunachilar\n"
-    "soningizga qo'shilmasdan <b>navbatga</b> tushadi.\n\n"
-    "<b>⚠️ Agar yoqilgan bo'lib qolsa:</b>\n"
-    "• buyurtmangiz <b>bekor bo'lishi mumkin</b>\n"
-    "• va pulingiz <b>qaytarilmasligi mumkin</b>\n"
-    "<i>Bu panelning o'z qoidasi — bizning emas.</i>\n\n"
-    "<b>3️⃣ Navbatda obunachi bormi?</b>\n"
-    "Followers ni bosing → <b>Potential spam</b> ga kiring\n"
-    "→ <b>Confirm</b> ni bosing\n"
-    "<i>(hech qachon «Delete all» — u o'chiradi)</i>\n\n"
-    "<b>4️⃣ Sozlamani topa olmadingizmi?</b>\n"
-    "<b>📖 Qo'llanma</b> ni oching\n"
-    "yoki adminga murojaat qiling:\n"
+    "<b>Instagram xizmatlaridan foydalanishdan\n"
+    "oldin shu funksiyani o'chirib qo'ying</b>\n\n"
+    "Profile → ☰ → <b>Follow and invite friends</b>\n"
+    "<i>(«Пригласить друзей и подписаться»)</i>\n"
+    "→ <b>Flag for review</b> <i>(«Пометить для проверки»)</i>\n"
+    "→ uni <b>OFF</b> qiling <i>(kulrang)</i>\n\n"
+    "<b>Shundagina obunachi qo'shiladi</b> ❗️\n\n"
+    "<b>O'chirmagan holatda buyurtma bersangiz\n"
+    "biz javobgar emasmiz</b> ❗️\n"
+    "<i>Bu panelning o'z qoidasi - bizning emas.</i>\n"
+    "<i>Yoqilgan bo'lsa buyurtma bekor bo'lishi va pul\n"
+    "qaytarilmasligi mumkin.</i>\n\n"
+    "<b>Navbatda obunachi bormi?</b>\n"
+    "Followers → <b>Potential spam</b> → <b>Confirm</b>\n"
+    "<i>(hech qachon «Delete all» - u o'chiradi)</i>\n\n"
+    "<b>Topa olmadingizmi?</b> <b>📖 Qo'llanma</b> yoki\n"
     f"<b>@{config.SUPPORT_USERNAME}</b>\n\n"
-    "<i>Uni o'chirish bepul va 30 soniya vaqt oladi.\n"
-    "Iltimos, «Confirm» ni bosishdan OLDIN bajaring.</i>"
+    "<i>O'chirish bepul va 30 soniya vaqt oladi.</i>"
 )
 
 
@@ -2929,8 +2929,41 @@ async def cb_cancel_order(callback: types.CallbackQuery, state: FSMContext):
     await callback.message.edit_text("Buyurtma bekor qilindi.")
 
 
+_CONFIRM_BUSY: set[int] = set()
+
+
 @dp.callback_query(F.data == "confirm_order")
 async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
+    """TASDIQLASH — double-tap himoyasi bilan.
+
+    MUAMMO: Telegram tugmani tez-tez bosishga ruxsat beradi va
+    callback'lar KETMA-KET keladi. Himoyasiz holatda:
+      1-bosish: state o'qiladi -> pul yechiladi -> panelda buyurtma
+      2-bosish: state hali tozalanmagan -> YANA pul yechiladi ->
+                panelda IKKINCHI buyurtma
+    Mijoz buni sezmaydi, lekin balansidan 2x pul ketadi.
+
+    YECHIM: foydalanuvchi ID'si bo'yicha "band" belgisi. Ikkinchi
+    bosish darhol qaytariladi. `finally` bilan tozalanadi — aks holda
+    xato bo'lganda foydalanuvchi abadiy bloklanib qolardi.
+    """
+    uid = callback.from_user.id
+    if uid in _CONFIRM_BUSY:
+        try:
+            await callback.answer(
+                "Buyurtma allaqachon yuborilmoqda...", show_alert=False
+            )
+        except Exception:
+            pass
+        return
+    _CONFIRM_BUSY.add(uid)
+    try:
+        await _confirm_order_impl(callback, state)
+    finally:
+        _CONFIRM_BUSY.discard(uid)
+
+
+async def _confirm_order_impl(callback: types.CallbackQuery, state: FSMContext):
     # ENG MUHIM TO'SIQ: texnik pauza paytida pul HECH QACHON yechilmasin.
     # Bundan oldingi tekshiruvlar eskirgan tugma / eski state uchun
     # etarli bo'lmasligi mumkin (foydalanuvchi tasdiqlash xabarini
@@ -2939,6 +2972,7 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
         await state.clear()
         await _maint_block_cb(callback)
         return
+
     data = await state.get_data()
     if not data or "quantity" not in data:
         await callback.answer("Buyurtma muddati tugagan, qaytadan boshlang.", show_alert=True)
@@ -3300,18 +3334,27 @@ async def cb_guide(callback: types.CallbackQuery, state: FSMContext):
 
 # Sarlavha alohida konstantada - f-string ichida apostrof muammosi
 # chiqmasin va eski Python (3.11 va past) ham ishlasin.
+# Sarlavha alohida konstantada - f-string ichida apostrof muammosi
+# chiqmasin va eski Python ham ishlasin.
 _GUIDE_TITLE = "QO'LLANMA"
+# MUHIM (mijoz talabi + skrinshot): qollanma FAQAT shuni aytadi -
+# "buyurtmadan oldin bu funksiyani ochirib qoying". Boshqa hech narsa.
+# Skrinshotdagi HAQIQIY yo'l (ruscha ilova):
+#   Sozlamalar -> "Пригласить друзей и подписаться"
+#   -> "Пометить для проверки" -> OFF (kulrang)
 GUIDE_TEXT = (
     f"<b>\U0001F4D6 {fancy(_GUIDE_TITLE)}</b>\n"
     f"{DIVIDER}\n"
-    "1️⃣ Instagram'ni oching <i>(faqat telefonda)</i>\n"
-    "2️⃣ Profilingiz → <b>☰</b> <i>(yuqori o'ng)</i>\n"
-    "3️⃣ <b>Settings and privacy</b> →\n"
-    "   <b>Follow and invite friends</b> →\n"
-    "   <b>Flag for review</b>\n"
-    "4️⃣ Uni <b>OFF</b> qiling — tugma KULRANG bo'lsin\n"
+    "<b>Instagram xizmatlaridan foydalanishdan\n"
+    "oldin shu funksiyani o'chirib qo'ying</b>\n\n"
+    "Profile → ☰ → <b>Follow and invite friends</b>\n"
+    "<i>(«Пригласить друзей и подписаться»)</i>\n"
+    "→ <b>Flag for review</b> <i>(«Пометить для проверки»)</i>\n"
+    "→ uni <b>OFF</b> qiling <i>(kulrang)</i>\n"
     f"{DIVIDER_SM}\n"
-    f"<i>Topolmadingizmi? Admin:</i> <b>@{config.SUPPORT_USERNAME}</b>"
+    "<b>Shundagina obunachi qo'shiladi</b> ❗️\n\n"
+    "<b>O'chirmagan holatda buyurtma bersangiz\n"
+    "biz javobgar emasmiz</b> ❗️"
 )
 
 
