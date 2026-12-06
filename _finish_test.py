@@ -433,7 +433,11 @@ def check_virtual_numbers():
     assert "ta'mirlash" in main.VNUM_MAINTENANCE_TEXT.lower(), main.VNUM_MAINTENANCE_TEXT[:60]
     mk = main._vnum_maintenance_kb()
     assert len(mk.inline_keyboard) == 1
-    assert "t.me/wenzone72" in mk.inline_keyboard[0][0].url
+    # Admin username config'dan olinadi - hardcode bo'lmasligi kerak.
+    # CI'da SUPPORT_USERNAME berilmasa default "smmexo_support" ishlaydi.
+    import config as _cfg
+    assert f"t.me/{_cfg.SUPPORT_USERNAME}" in mk.inline_keyboard[0][0].url, \
+        f"kutilgan: t.me/{_cfg.SUPPORT_USERNAME}, olindi: {mk.inline_keyboard[0][0].url}"
 
     # ta'mirlash rejimi handleri bor va config'ga tayanadi
     import inspect
