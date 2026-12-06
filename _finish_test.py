@@ -373,6 +373,7 @@ def check_virtual_numbers():
           f"ta'mirlash={config.VNUM_MAINTENANCE}")
 
     check_premium_emoji()
+    check_panel_down()
     check_style_fallback()
     check_error_handler()
 
@@ -438,6 +439,48 @@ def check_premium_emoji():
 
     asyncio.run(run())
     print(f"[OK] premium emoji: {len(main._PREMIUM_EMOJI)} ta, fallback ishlaydi")
+
+
+def check_panel_down() -> None:
+    """Panel API ishlamasa foydalanuvchi tushunarli xabar olishi kerak.
+
+    "Jim qolish" yoki xom `RuntimeError` matni ko'rsatilishi mumkin emas.
+    """
+    import main
+
+    sent = []
+
+    class Msg:
+        async def answer(self, text, **kwargs):
+            sent.append(text)
+            return None
+
+        async def edit_text(self, text, **kwargs):
+            sent.append(text)
+
+    async def boom(strict=False):
+        raise RuntimeError("Panel API javob bermadi")
+
+    async def run():
+        orig = main.jap_api.get_services
+        try:
+            main.jap_api.get_services = boom
+            main._SERVICES_CACHE = []
+            main._SERVICES_TS = 0.0
+            main._PLATFORMS.clear()
+            main._BY_PLATFORM_GROUP.clear()
+
+            await main._send_categories(Msg())
+            assert sent, "foydalanuvchi javob olmadi"
+            text = sent[-1]
+            assert "yuklanmadi" in text.lower() or "aloqa" in text.lower(), text
+            assert "RuntimeError" not in text and "Traceback" not in text, text
+            assert text.count("<b>") == text.count("</b>"), text
+        finally:
+            main.jap_api.get_services = orig
+
+    asyncio.run(run())
+    print("[OK] panel ishlamasa: foydalanuvchi tushunarli xabar oladi")
 
 
 def check_style_fallback() -> None:

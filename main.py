@@ -1586,20 +1586,32 @@ async def _send_categories(target, page: int = 0, edit: bool = False):
         services = await get_cached_services()
     except Exception as e:
         logger.exception(f"Services fetch error: {e}")
-        msg = "Xizmatlarni yuklashda xatolik. Birozdan so'ng qayta urinib ko'ring."
+        msg = (
+            f"<b>⚠️ {fancy('XIZMATLAR YUKLANMADI')}</b>\n"
+            f"{DIVIDER}\n\n"
+            "Panel bilan aloqa vaqtincha uzildi.\n"
+            "Birozdan so'ng qayta urinib ko'ring.\n\n"
+            f"{DIVIDER_SM}\n"
+            "<i>Muammo davom etsa — adminga yozing.</i>"
+        )
         if edit:
-            await target.edit_text(msg)
+            await target.edit_text(msg, parse_mode="HTML")
         else:
-            await target.answer(msg)
+            await target.answer(msg, reply_markup=main_kb(), parse_mode="HTML")
         return
     if not _PLATFORMS:
         _build_catalog(services)
     if not _PLATFORMS:
-        msg = "Hozircha xizmatlar topilmadi."
+        msg = (
+            f"<b>⚠️ {fancy('XIZMATLAR TOPILMADI')}</b>\n"
+            f"{DIVIDER}\n\n"
+            "Hozircha katalog bo'sh.\n"
+            "Birozdan so'ng qayta urinib ko'ring."
+        )
         if edit:
-            await target.edit_text(msg)
+            await target.edit_text(msg, parse_mode="HTML")
         else:
-            await target.answer(msg)
+            await target.answer(msg, reply_markup=main_kb(), parse_mode="HTML")
         return
     text, ikb = _categories_view(page)
     await _safe_markup(target, text, ikb.inline_keyboard, edit=edit)
@@ -2157,7 +2169,11 @@ async def cb_confirm_order(callback: types.CallbackQuery, state: FSMContext):
             else "bepul buyurtma edi, pul yechilmagan"
         )
         await callback.message.edit_text(
-            f"<b>Buyurtma yuborishda xatolik</b>\n\n{refund_note}." + extra,
+            f"<b>⚠️ {fancy('BUYURTMA YUBORILMADI')}</b>\n"
+            f"{DIVIDER}\n\n"
+            f"<b>💳 To'lov</b> {refund_note}\n\n"
+            f"{DIVIDER_SM}\n"
+            "<i>Birozdan so'ng qayta urinib ko'ring.</i>" + extra,
             parse_mode="HTML",
         )
         return
